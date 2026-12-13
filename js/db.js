@@ -10,6 +10,9 @@ db.version(1).stores({
   goals:     '++id, from',
   settings:  'key',
 });
+db.version(2).stores({
+  foodEntries: '++id, date, meal, createdAt',
+});
 
 // ---- Стартовый каталог упражнений (Cybex, всё редактируемо в приложении) ----
 const SEED_EXERCISES = [
@@ -46,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   twistInfo: 'Ручка Twist Select на блочных тренажёрах Cybex (Eagle NX, Prestige, VR3) добавляет 0/5/10/15 фунтов ≈ 0/2,3/4,5/6,8 кг сверх выбранной плиты стека.',
   weekStart: 1,             // 1 = понедельник
   vibrateOn: true,
+  onboarded: false,         // подсказка первого запуска показана
 };
 export const DEFAULT_GOAL = { kcal: 2200, protein: 140, fat: 75, carbs: 220, steps: 10000, targetWeight: null };
 

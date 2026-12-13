@@ -1,5 +1,5 @@
 // ============ Дашборд «Сегодня» ============
-import { db, goalFor, foodTotals, getSettings } from '../db.js';
+import { db, goalFor, foodTotals, getSettings, saveSettings } from '../db.js';
 import { el, $, $$, todayStr, addDaysStr, weekDates, WD_SHORT, fmtNum, fmtInt, ringSVG, ruDate } from '../util.js';
 import { icon } from '../icons.js';
 
@@ -35,6 +35,16 @@ export async function render(main) {
   const stepsPct = goal.steps && steps ? Math.min(1.5, steps / goal.steps) : 0;
 
   main.innerHTML = `
+    ${!s.onboarded && !entries.length && steps == null && !lastW ? `
+    <div class="card" id="onboarding">
+      <div class="card-title"><h3>Как пользоваться</h3></div>
+      <div class="hint" style="font-size:13px;line-height:1.6;color:var(--text2)">
+        1. Каждый день записывайте <b>вес и шаги</b> — кнопка ниже<br>
+        2. Еду считайте в Yazio (или как удобно) и вписывайте <b>готовые КБЖУ</b> во вкладке «Еда»<br>
+        3. В зале открывайте вкладку <b>«Зал»</b> — подходи и повторения вводятся парой касаний, веса подтянутся сами
+      </div>
+      <button class="btn primary mt" id="ob-ok" style="width:100%">Понятно</button>
+    </div>` : ''}
     <div class="quick-row">
       <button class="quick" data-go="food"><span class="q-ico">${icon('food', 22)}</span>Еда</button>
       <button class="quick" data-go="workout"><span class="q-ico">${icon('dumbbell', 22)}</span>Тренировка</button>
@@ -94,7 +104,12 @@ export async function render(main) {
     </div>
   `;
 
-  main.addEventListener('click', e => {
+  main.addEventListener('click', async e => {
+    if (e.target.closest('#ob-ok')) {
+      await saveSettings({ onboarded: true });
+      $('#onboarding', main)?.remove();
+      return;
+    }
     const go = e.target.closest('[data-go]')?.dataset.go;
     if (go === 'food') location.hash = '#/food';
     if (go === 'workout') location.hash = '#/workout';

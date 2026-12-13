@@ -9,31 +9,43 @@ export async function render(main, hash) {
     (a.muscleGroup === b.muscleGroup ? (a.sortOrder || 999) - (b.sortOrder || 999) : MUSCLES.indexOf(a.muscleGroup) - MUSCLES.indexOf(b.muscleGroup)));
 
   main.innerHTML = `
-    <button class="btn primary lg" id="ex-add" style="width:100%;margin-bottom:12px">+ Новое упражнение</button>
+    <button class="btn primary lg" id="ex-add" style="width:100%;margin-bottom:12px">${icon('plus', 16)} Новое упражнение</button>
+    <input type="text" id="ex-search" placeholder="Поиск" style="width:100%;margin-bottom:12px">
     <div id="ex-list"></div>
     <div class="hint mt" style="text-align:center;padding:0 12px">Twist Select — ручка 0/5/10/15 на стеке Cybex (Eagle NX / Prestige / VR3), добавляет 0/5/10/15 фунтов (≈2,3/4,5/6,8 кг) поверх выбранной плиты. Отметьте «Twist Select» у блочных тренажёров — в тренировке появится помощник ввода веса.</div>
   `;
   const host = $('#ex-list', main);
+  const searchEl = $('#ex-search', main);
+  searchEl.addEventListener('input', () => drawList());
   const counts = new Map();
   for (const s of await db.sets.toArray()) counts.set(s.exerciseId, (counts.get(s.exerciseId) || 0) + 1);
 
-  let lastGroup = '';
-  for (const e of list) {
-    if (e.muscleGroup !== lastGroup) {
-      lastGroup = e.muscleGroup;
-      host.appendChild(el(`<div class="small muted" style="margin:16px 4px 8px">${esc(e.muscleGroup)}</div>`));
+  function drawList() {
+    const q = (searchEl?.value || '').trim().toLowerCase();
+    host.innerHTML = '';
+    let lastGroup = '';
+    let shown = 0;
+    for (const e of list) {
+      if (q && !e.name.toLowerCase().includes(q) && !(e.aliases || '').toLowerCase().includes(q)) continue;
+      shown++;
+      if (e.muscleGroup !== lastGroup) {
+        lastGroup = e.muscleGroup;
+        host.appendChild(el(`<div class="small muted" style="margin:16px 4px 8px">${esc(e.muscleGroup)}</div>`));
+      }
+      const item = el(`<div class="list-item ${e.archived ? 'archived' : ''}" style="${e.archived ? 'opacity:.45' : ''}">
+        <div class="avatar-ico">${icon('dumbbell')}${e.twist ? '<span class="plate-flag"></span>' : ''}</div>
+        <div class="grow">
+          <div class="title">${esc(e.name)} ${e.archived ? '<span class="tag">архив</span>' : ''}</div>
+          <div class="sub">${esc(e.equipment)} · шаг ${e.step} кг${e.twist ? ' · Twist' : ''}${e.settingsLabels?.length ? ' · ' + esc(e.settingsLabels.join(', ')) : ''}${counts.get(e.id) ? ` · подходов: ${counts.get(e.id)}` : ''}</div>
+        </div>
+        <button class="icon-btn" data-edit="${e.id}">${icon('pencil', 16)}</button>
+      </div>`);
+      item.addEventListener('click', ev => { if (ev.target.closest('[data-edit]')) editSheet(e, main); });
+      host.appendChild(item);
     }
-    const item = el(`<div class="list-item ${e.archived ? 'archived' : ''}" style="${e.archived ? 'opacity:.45' : ''}">
-      <div class="avatar-ico">${icon('dumbbell')}${e.twist ? '<span class="plate-flag"></span>' : ''}</div>
-      <div class="grow">
-        <div class="title">${esc(e.name)} ${e.archived ? '<span class="tag">архив</span>' : ''}</div>
-        <div class="sub">${esc(e.equipment)} · шаг ${e.step} кг${e.twist ? ' · Twist' : ''}${e.settingsLabels?.length ? ' · ' + esc(e.settingsLabels.join(', ')) : ''}${counts.get(e.id) ? ` · подходов: ${counts.get(e.id)}` : ''}</div>
-      </div>
-      <button class="icon-btn" data-edit="${e.id}">${icon('pencil', 16)}</button>
-    </div>`);
-    item.addEventListener('click', ev => { if (ev.target.closest('[data-edit]')) editSheet(e, main); });
-    host.appendChild(item);
+    if (!shown) host.appendChild(el(`<div class="empty">${icon('search', 22)}<div style="margin-top:8px">Ничего не найдено</div></div>`));
   }
+  drawList();
   $('#ex-add', main).addEventListener('click', () => editSheet(null, main));
   if (editId) {
     const e = await db.exercises.get(editId);

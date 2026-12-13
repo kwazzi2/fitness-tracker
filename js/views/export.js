@@ -65,9 +65,10 @@ export async function render(main) {
     }
     if (e.target.closest('#x-go')) {
       const btn = $('#x-go', main);
+      const [f, t] = range();
+      if (f && t && f > t) { toast('Дата «с» позже даты «по» — проверьте период', 'warn'); return; }
       btn.disabled = true; btn.textContent = 'Готовлю файл…';
       try {
-        const [f, t] = range();
         const { blob, name } = await buildAndDownload(f, t);
         downloadBlob(blob, name);
         toast('Excel готов', 'ok');
@@ -90,7 +91,7 @@ export async function render(main) {
     try {
       const dump = JSON.parse(await file.text());
       const nSets = dump.sets?.length || 0, nFood = dump.foodEntries?.length || 0, nDays = dump.dayLogs?.length || 0;
-      if (!(await confirmDialog(`Восстановить бэкап от ${new Date(dump.meta?.exportedAt || Date.now()).toLocaleString('ru-RU')}? (${nSets} подходов, ${nFood} записей еды, ${nDays} дней)\nТЕКУЩИЕ ДАННЫЕ БУДУТ ЗАМЕНЕНЫ.`, 'Заменить'))) return;
+      if (!(await confirmDialog(`Восстановить бэкап от ${new Date(dump.meta?.exportedAt || Date.now()).toLocaleString('ru-RU')}?\nВ бэкапе: ${nSets} подходов, ${nFood} записей еды, ${nDays} дней.\nВнимание: ВСЕ текущие данные (включая записанные после этого бэкапа) будут полностью заменены и не сохранятся нигде.`, 'Заменить всё'))) return;
       await importDump(dump);
       toast('Данные восстановлены', 'ok');
       setTimeout(() => location.reload(), 800);

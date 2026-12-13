@@ -1,6 +1,6 @@
 // ============ Оболочка приложения: роутер, тема, таймер отдыха, установка PWA ============
 import { ensureSeeds, getSettings, saveSettings } from './db.js';
-import { el, $, $$, todayStr, vibrate, isNative } from './util.js';
+import { el, $, $$, todayStr, vibrate, isNative, closeTopSheet } from './util.js';
 import { icon } from './icons.js';
 import * as dashboard from './views/dashboard.js';
 import * as nutrition from './views/nutrition.js';
@@ -197,11 +197,13 @@ async function route() {
   window.addEventListener('hashchange', route);
   if (!location.hash) location.hash = '#/today';
   await route();
-  // Android: кнопка «Назад» — сначала на «Сегодня», затем выход
+  // Android: кнопка «Назад» — сначала закрыть шторку, потом таймер, потом на «Сегодня», затем выход
   if (isNative()) {
     try {
       const { App } = window.Capacitor.Plugins;
       App.addListener('backButton', () => {
+        if (closeTopSheet()) return;
+        if (restTimer.t) { restTimer.stop(); return; }
         if (location.hash !== '#/today' && location.hash !== '' && location.hash !== '#/') {
           location.hash = '#/today';
         } else {

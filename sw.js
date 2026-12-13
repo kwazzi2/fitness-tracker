@@ -1,5 +1,5 @@
 // Service Worker: офлайн-кэш приложения. Версия меняется при каждом релизе.
-const CACHE = 'fitness-v4';
+const CACHE = 'fitness-v5';
 const CORE = [
   './',
   './index.html',

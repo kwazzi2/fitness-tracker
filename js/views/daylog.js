@@ -9,7 +9,7 @@ export async function render(main) {
   main.innerHTML = `
     <div class="date-nav">
       <button class="icon-btn" data-a="prev">‹</button>
-      <div class="date-label" data-a="pick"><span id="dlabel"></span></div>
+      <div class="date-label" data-a="pick">${icon('calendar', 16)}<span id="dlabel"></span></div>
       <button class="icon-btn" data-a="next">›</button>
       <button class="icon-btn" data-a="today" title="Сегодня">●</button>
     </div>

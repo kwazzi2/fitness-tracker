@@ -57,23 +57,58 @@ export function toast(msg, type = '') {
 }
 
 // ---- Шторка ----
+const sheetStack = []; // открытые шторки — для кнопки «Назад» в Android
+
+export function closeTopSheet() {
+  const top = sheetStack[sheetStack.length - 1];
+  if (!top) return false;
+  top();
+  return true;
+}
+
 export function openSheet(title, contentEl) {
   const backdrop = el(`<div class="sheet-backdrop"><div class="sheet"><div class="sheet-grab"></div><h3>${esc(title)}</h3></div></div>`);
   const sheet = $('.sheet', backdrop);
   if (typeof contentEl === 'string') sheet.insertAdjacentHTML('beforeend', contentEl);
   else sheet.appendChild(contentEl);
   document.body.appendChild(backdrop);
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+    const i = sheetStack.indexOf(close);
+    if (i >= 0) sheetStack.splice(i, 1);
+  };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   backdrop.addEventListener('click', e => { if (e.target === backdrop) close(); });
+  sheetStack.push(close);
+
+  // клавиатура телефона не должна закрывать активное поле
+  sheet.addEventListener('focusin', e => {
+    if (e.target.matches('input, textarea, select')) {
+      setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250);
+    }
+  });
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const onVv = () => {
+      const act = document.activeElement;
+      if (document.body.contains(backdrop) && backdrop.contains(act) && act.matches?.('input, textarea')) {
+        act.scrollIntoView({ block: 'center' });
+      }
+    };
+    vv.addEventListener('resize', onVv);
+    const mo = new MutationObserver(() => { if (!document.body.contains(backdrop)) { vv.removeEventListener('resize', onVv); mo.disconnect(); } });
+    mo.observe(document.body, { childList: true });
+  }
+
   return { close, sheet };
 }
 
 export function confirmDialog(message, okLabel = 'Удалить') {
   return new Promise(resolve => {
     const box = el(`<div class="sheet-backdrop"><div class="sheet" style="max-width:420px;border-radius:20px;margin:14px">
-      <h3 style="font-size:15.5px">${esc(message)}</h3>
+      <h3 style="font-size:15.5px;white-space:normal">${esc(message).replace(/\n/g, '<br>')}</h3>
       <div class="btn-row">
         <button class="btn ghost" data-a="no">Отмена</button>
         <button class="btn danger" data-a="yes">${esc(okLabel)}</button>

@@ -1,5 +1,5 @@
 // ============ Прогресс: графики упражнений, веса тела, шагов ============
-import { db, e1rm, MUSCLES } from '../db.js';
+import { db, e1rm, MUSCLES, goalFor, getSettings } from '../db.js';
 import { el, $, $$, esc, toast, openSheet, fmtNum, round1, ruDate, addDaysStr, todayStr, weekDates } from '../util.js';
 import { registerCleanup } from '../app.js';
 import { icon } from '../icons.js';
@@ -215,16 +215,18 @@ async function drawWeight(body) {
 // ---------- Шаги ----------
 async function drawSteps(body) {
   const rows = await db.dayLogs.toArray();
+  const goal = await goalFor(todayStr());
+  const s = await getSettings();
   const byDate = new Map(rows.map(r => [r.date, r.steps ?? 0]));
   const today = todayStr();
   const weeks = [];
   for (let i = 11; i >= 0; i--) {
-    const w = weekDates(addDaysStr(today, -7 * i), 1);
+    const w = weekDates(addDaysStr(today, -7 * i), s.weekStart);
     const days = w.map(d => byDate.get(d) || 0);
     const avg = Math.round(days.reduce((a, b) => a + b, 0) / 7);
     weeks.push({ label: ruDate(w[0]), avg, total: days.reduce((a, b) => a + b, 0) });
   }
-  const last7 = weekDates(today, 1).map(d => byDate.get(d) || 0);
+  const last7 = weekDates(today, s.weekStart).map(d => byDate.get(d) || 0);
   body.innerHTML = `
     <div class="card">
       <div class="stat-grid" style="margin-bottom:10px">
@@ -234,17 +236,41 @@ async function drawSteps(body) {
         <div class="stat"><div class="s-val">${rows.filter(r => r.steps).length}</div><div class="s-name">дней с записями</div></div>
       </div>
       <div class="chart-box"><canvas id="c-s"></canvas></div>
-      <div class="small muted mt" style="text-align:center">Средние по неделям (последние 12)</div>
+      <div class="small muted mt" style="text-align:center">Средние по неделям (последние 12) · пунктир — цель</div>
     </div>
   `;
   const cfg = chartBase();
   cfg.scales.y.beginAtZero = true;
+  const goalLine = {
+    id: 'goalLine',
+    afterDatasetsDraw(chart, args, opts) {
+      if (!opts?.value || !chart.scales.y) return;
+      const { ctx, chartArea: { left, right }, scales: { y } } = chart;
+      if (opts.value < y.min || opts.value > y.max * 1.05) {
+        chart.options.scales.y.max = Math.ceil(opts.value * 1.15 / 1000) * 1000;
+        return;
+      }
+      const py = y.getPixelForValue(opts.value);
+      const cc = chartColors();
+      ctx.save();
+      ctx.strokeStyle = cc.accent;
+      ctx.globalAlpha = .6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
+      ctx.globalAlpha = .9;
+      ctx.fillStyle = cc.accent;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText('цель ' + opts.value.toLocaleString('ru-RU'), left + 4, py - 4);
+      ctx.restore();
+    },
+  };
   charts.push(new Chart($('#c-s', body), {
     type: 'bar',
     data: {
       labels: weeks.map(w => w.label),
       datasets: [{ label: 'Шаги в день (среднее за неделю)', data: weeks.map(w => w.avg), backgroundColor: '#85858bcc', hoverBackgroundColor: chartColors().accent, borderRadius: 4, maxBarThickness: 32 }],
     },
-    options: cfg,
+    options: { ...cfg, plugins: { ...cfg.plugins, goalLine: { value: goal.steps } } },
+    plugins: [goalLine],
   }));
 }

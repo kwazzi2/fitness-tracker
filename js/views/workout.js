@@ -16,7 +16,7 @@ export async function render(main, hash) {
   main.innerHTML = `
     <div class="date-nav">
       <button class="icon-btn" data-a="prev">‹</button>
-      <div class="date-label" data-a="pick"><span id="dlabel"></span></div>
+      <div class="date-label" data-a="pick">${icon('calendar', 16)}<span id="dlabel"></span></div>
       <button class="icon-btn" data-a="next">›</button>
       <button class="icon-btn" data-a="today" title="Сегодня">●</button>
       <a class="icon-btn" href="#/workouts" title="История" style="text-decoration:none">${icon('book', 18)}</a>
@@ -95,7 +95,7 @@ async function draw(main) {
       </div>
       <button class="btn ok mt" id="finish" style="width:100%">Завершить тренировку</button>
     </div>`));
-    $('#finish', host).addEventListener('click', () => { toast('Тренировка записана', 'ok'); location.hash = '#/today'; });
+    $('#finish', host).addEventListener('click', () => finishSheet(sets, exMap));
   }
 }
 
@@ -223,6 +223,7 @@ async function blockEl(b, ex, main) {
     }
     if (a === 'save-set') {
       if (c.weight == null || !c.reps) { toast('Укажите вес и повторы', 'warn'); return; }
+      if (c.weight <= 0) { toast('Вес должен быть больше нуля', 'warn'); return; }
       await saveSet(b, ex, c.weight, c.reps, rec);
     }
     if (a === 'same') {
@@ -254,7 +255,8 @@ async function blockEl(b, ex, main) {
         const s2 = b.sets.find(x => x.id === sid);
         const field = stBtn.closest('.stepper').id.startsWith('sw-') ? 'weightKg' : 'reps';
         const stepVal = field === 'weightKg' ? (ex.step || 5) : 1;
-        const nv = round1(Math.max(0, s2[field] + stepVal * parseFloat(stBtn.dataset.d)));
+        const minVal = field === 'weightKg' ? 0.5 : 1;
+        const nv = round1(Math.max(minVal, s2[field] + stepVal * parseFloat(stBtn.dataset.d)));
         await db.sets.update(sid, { [field]: nv });
         s2[field] = nv;
         vibrate(8);
@@ -400,6 +402,44 @@ function blockMenu(b, ex, main) {
     toast('Убрано из тренировки');
     draw(main);
   });
+}
+
+// ---------- Сводка завершённой тренировки ----------
+function finishSheet(sets, exMap) {
+  const byEx = new Map();
+  for (const s of sets) {
+    if (!byEx.has(s.exerciseId)) byEx.set(s.exerciseId, []);
+    byEx.get(s.exerciseId).push(s);
+  }
+  const vol = sets.reduce((a, s) => a + s.weightKg * s.reps, 0);
+  const times = sets.map(s => s.createdAt).filter(Boolean);
+  const durMin = times.length > 1 ? Math.max(1, Math.round((Math.max(...times) - Math.min(...times)) / 60000)) : null;
+  // PR-строки видны в текущей отрисовке экрана зала
+  const prCount = document.querySelectorAll('.set-row.pr').length;
+  const rows = [...byEx.entries()].map(([exId, arr]) => {
+    const top = Math.max(...arr.map(x => x.weightKg));
+    return `<div class="list-item" style="margin-bottom:6px">
+      <div class="grow">
+        <div class="title">${esc(exMap.get(exId)?.name || '?')}</div>
+        <div class="sub mono">${arr.length} подх. · топ ${fmtNum(top)} кг · ${fmtNum(Math.round(arr.reduce((a, x) => a + x.weightKg * x.reps, 0)), 0)} кг</div>
+      </div>
+    </div>`;
+  }).join('');
+  const host = el(`<div>
+    <div class="stat-grid" style="margin-bottom:12px">
+      <div class="stat"><div class="s-val">${sets.length}</div><div class="s-name">подходов</div></div>
+      <div class="stat"><div class="s-val">${byEx.size}</div><div class="s-name">упражнений</div></div>
+      <div class="stat"><div class="s-val">${fmtNum(Math.round(vol), 0)}</div><div class="s-name">объём, кг</div></div>
+      <div class="stat"><div class="s-val">${prCount || '—'}</div><div class="s-name">${prCount ? 'рекордов' : 'без PR'}</div></div>
+    </div>
+    ${durMin ? `<div class="hint" style="margin-bottom:10px">Длительность: ~${durMin} мин${prCount ? ` · ${prCount} новый рекорд` : ''}</div>` : ''}
+    ${rows}
+    <button class="btn primary lg" id="fs-done" style="width:100%;margin-top:8px">На главную</button>
+    <button class="btn ghost" id="fs-stay" style="width:100%;margin-top:8px">Вернуться к записи</button>
+  </div>`);
+  const sheet = openSheet('Тренировка записана', host);
+  host.querySelector('#fs-done').addEventListener('click', () => { sheet.close(); location.hash = '#/today'; });
+  host.querySelector('#fs-stay').addEventListener('click', () => sheet.close());
 }
 
 // ---------- Выбор упражнения ----------
