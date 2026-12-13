@@ -163,8 +163,15 @@ async function blockEl(b, ex, main) {
         <button class="btn primary lg" data-a="save-set" style="flex:2">Сохранить подход</button>
       </div>
       <button class="btn ghost sm mt" data-a="same" style="width:100%">+ Подход как предыдущий</button>
-      <details class="accordion" style="margin-top:8px">
-        <summary>Схема N×M @ вес</summary>
+      <div style="margin-top:12px">
+        <div class="small muted" style="margin-bottom:6px">Схемой целиком · вес возьмётся из поля «Вес, кг»</div>
+        <div class="chip-row">
+          ${[['3', '10'], ['3', '12'], ['4', '10'], ['3', '15']].map(([n, m]) => `<button class="chip" data-scheme="${n}x${m}">${n}×${m}</button>`).join('')}
+          <button class="chip" data-scheme="custom">Своё…</button>
+        </div>
+      </div>
+      <details class="accordion" id="sch-acc-${b.exerciseId}" style="margin-top:8px">
+        <summary>Своя схема N×M @ вес</summary>
         <div class="field-row" style="margin-top:8px">
           <div class="field"><label>Подходов</label><input type="number" id="sch-n-${b.exerciseId}" value="3" min="1" max="20"></div>
           <div class="field"><label>Повторов</label><input type="number" id="sch-m-${b.exerciseId}" value="12" min="1" max="100"></div>
@@ -202,6 +209,22 @@ async function blockEl(b, ex, main) {
     c.stack = v; updateTwist(wrap, ex, c, twistMap);
   });
   wrap.addEventListener('click', async e => {
+    // пресеты схем 3×10 / 3×12 / … и «Своё…»
+    const sch = e.target.closest('[data-scheme]')?.dataset.scheme;
+    if (sch) {
+      if (sch === 'custom') {
+        wrap.querySelector('#sch-acc-' + b.exerciseId)?.setAttribute('open', '');
+        wrap.querySelector('#sch-acc-' + b.exerciseId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+      const [n, m] = sch.split('x').map(Number);
+      const w = c.weight ?? last?.sets.at(-1)?.weightKg;
+      if (!w) { toast('Сначала укажите вес', 'warn'); return; }
+      for (let i = 0; i < n; i++) await saveSet(b, ex, w, m, rec, true);
+      toast(`Создано ${n}×${m} @ ${fmtNum(w)} кг`, 'ok');
+      draw(main);
+      return;
+    }
     const chip = e.target.closest('[data-w]');
     if (chip) {
       c.weight = +chip.dataset.w;
@@ -225,11 +248,13 @@ async function blockEl(b, ex, main) {
       if (c.weight == null || !c.reps) { toast('Укажите вес и повторы', 'warn'); return; }
       if (c.weight <= 0) { toast('Вес должен быть больше нуля', 'warn'); return; }
       await saveSet(b, ex, c.weight, c.reps, rec);
+      draw(main);
     }
     if (a === 'same') {
       const lastSet = b.sets.at(-1) || last?.sets.at(-1);
       if (!lastSet) { toast('Нет предыдущего подхода', 'warn'); return; }
       await saveSet(b, ex, lastSet.weightKg, lastSet.reps, rec);
+      draw(main);
     }
     if (a === 'scheme') {
       const n = Math.min(20, Math.max(1, +$(`#sch-n-${b.exerciseId}`, wrap).value || 3));
@@ -374,11 +399,9 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
     if (isPR) { toast(`Новый рекорд: ${fmtNum(weight)} кг × ${reps}`, 'ok'); vibrate([30, 40, 30]); }
     else toast('Подход сохранён', 'ok');
   }
-  // перерисовать блок
+  // таймер отдыха; отрисовку делают вызывающие (иначе гонка параллельных draw)
   const s = await getSettings();
   if (s.restAuto && !silent) restTimer.start(s.restSec);
-  const mainEl = $('#blocks').closest('main');
-  draw(mainEl);
 }
 
 function blockMenu(b, ex, main) {
@@ -493,26 +516,44 @@ async function pickExercise(main) {
     workout = workout || await getOrCreateWorkout(curDate);
     // лёгкий пустой сет не создаём — просто заготовка композера с прошлыми весами
     const last = await lastSession(+add, curDate);
-    if (last) {
-      if (!(await confirmDialog(`Добавить подходы прошлой тренировки (${last.sets.map(x => fmtNum(x.weightKg) + '×' + x.reps).join(', ')})?`, 'Да, повторить'))) {
-        // только заготовка весов, без подходов
+    if (!last) {
+      // первое упражнение — сразу блок с пустым композером
+      pending.add(+add);
+      toast(`«${ex.name}» добавлено`);
+      draw(main);
+      $$('.ex-block', main).at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    // было раньше — предлагаем продолжить
+    const stTxt = Object.values(last.sets.at(-1)?.machineSettings || {}).some(v => v != null && v !== '' && v !== 0)
+      ? ' · ' + settingsTxt(ex, last.sets.at(-1)?.machineSettings || {}) : '';
+    const host = el(`<div>
+      <div class="ex-last" style="margin:0 0 12px">В прошлый раз (${ruDate(last.date)}):<br>
+        <b class="mono" style="color:var(--text)">${last.sets.map(x => fmtNum(x.weightKg) + '×' + x.reps).join(', ')}</b>${stTxt}
+      </div>
+      <button class="btn primary lg" data-r="repeat" style="width:100%">Повторить схему (${last.sets.length} подх.)</button>
+      <button class="btn ghost mt" data-r="fresh" style="width:100%">Начать с нуля · веса подставятся</button>
+    </div>`);
+    const sh = openSheet(ex.name, host);
+    host.addEventListener('click', async ev => {
+      const r = ev.target.closest('[data-r]')?.dataset.r;
+      if (!r) return;
+      sh.close();
+      if (r === 'repeat') {
+        workout = workout || await getOrCreateWorkout(curDate);
+        for (const ls of last.sets) await addSet(+add, ls);
+        pending.delete(+add);
+        toast('Схема прошлой тренировки повторена', 'ok');
+      } else {
         composer.set(+add, {
           weight: last.sets.at(-1)?.weightKg ?? null, reps: last.sets.at(-1)?.reps ?? null,
           stack: null, twist: 0, settings: { ...(last.sets.at(-1)?.machineSettings || {}) },
         });
         pending.add(+add);
-        draw(main);
-        toast(`«${ex.name}» добавлено — веса прошлой тренировки подставлены`);
-        return;
+        toast('Веса прошлой тренировки подставлены');
       }
-      for (const ls of last.sets) await addSet(+add, ls);
-      pending.delete(+add);
-      toast(`«${ex.name}» добавлено со схемой прошлой тренировки`, 'ok');
-    } else {
-      pending.add(+add);
-      toast(`«${ex.name}» добавлено`);
-    }
-    draw(main);
-    $$('.ex-block', main).at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      draw(main);
+      $$('.ex-block', main).at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
 }

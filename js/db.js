@@ -14,22 +14,38 @@ db.version(2).stores({
   foodEntries: '++id, date, meal, createdAt',
 });
 
-// ---- Стартовый каталог упражнений (Cybex, всё редактируемо в приложении) ----
+// ---- Стартовый каталог упражнений v2: каждое упражнение из списка пользователя отдельно ----
+// (всё, что было через «/» — разные упражнения, не склеиваем)
 const SEED_EXERCISES = [
-  { name: 'Chest press (жим от груди)',      aliases: 'жим грудь',        muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 1 },
-  { name: 'Fly / Rear delt (бабочка)',       aliases: 'fly задняя дельта',muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 2 },
-  { name: 'Overhead press (жим вверх)',      aliases: 'жим плечи',        muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 3 },
-  { name: 'Lateral raise / махи гантелями',  aliases: 'махи гантели скамья', muscleGroup: 'Плечи', equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: ['Угол скамьи'], sortOrder: 4 },
-  { name: 'Pulldown (подтягивания/пуловер)', aliases: 'верхний блок подтягивания', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Валики'], sortOrder: 5 },
-  { name: 'Row (тяга)',                      aliases: 'тяга горизонтальный блок гребля', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Грудная подушка'], sortOrder: 6 },
-  { name: 'Back extension (гиперэкстензия)', aliases: 'разгибание спины', muscleGroup: 'Спина',  equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 7 },
-  { name: 'Arm curl / гантели на обе руки',  aliases: 'бицепс гантели',   muscleGroup: 'Бицепс',  equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: [], sortOrder: 8 },
-  { name: 'Arm curl / EZ-гриф',              aliases: 'бицепс ez',        muscleGroup: 'Бицепс',  equipment: 'Гриф',     twist: false, step: 2.5, settingsLabels: [], sortOrder: 9 },
-  { name: 'Arm extension / Triceps press',   aliases: 'трицепс блок',     muscleGroup: 'Трицепс', equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: [], sortOrder: 10 },
-  { name: 'Abdominal (пресс)',               aliases: 'пресс скручивания',muscleGroup: 'Пресс',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 11 },
-  { name: 'Torso rotation (повороты корпуса)', aliases: 'повороты туловища', muscleGroup: 'Пресс', equipment: 'Тренажёр', twist: true, step: 5, settingsLabels: [], sortOrder: 12 },
-  { name: 'Leg extension (разгибания ног)',  aliases: 'квадрицепс',       muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 13 },
-  { name: 'Seated leg curl (сгибания ног)',  aliases: 'бицепс бедра',     muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 14 },
+  { name: 'Chest press (жим от груди)',        aliases: 'жим грудь',             muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 1 },
+  { name: 'Fly (бабочка)',                     aliases: 'сведение грудь',        muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 2 },
+  { name: 'Rear delt (задняя дельта)',         aliases: 'разведение задняя',     muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 3 },
+  { name: 'Overhead press (жим вверх)',        aliases: 'жим плечи',             muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 4 },
+  { name: 'Lateral raise (махи в стороны)',    aliases: 'разведения плечи',      muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 5 },
+  { name: 'Махи гантелями на скамье',          aliases: 'lateral гантели наклон', muscleGroup: 'Плечи',  equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: ['Угол скамьи'], sortOrder: 6 },
+  { name: 'Подтягивания в пуловере',           aliases: 'pullover',              muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Валики'], sortOrder: 7 },
+  { name: 'Pulldown (тяга к груди)',           aliases: 'верхний блок к груди',  muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Сиденье', 'Валики'], sortOrder: 8 },
+  { name: 'Тяга верхнего блока',               aliases: 'за голову обратный',    muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Сиденье', 'Валики'], sortOrder: 9 },
+  { name: 'Row (тяга)',                        aliases: 'горизонтальный блок гребля', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Грудная подушка'], sortOrder: 10 },
+  { name: 'Back extension (гиперэкстензия)',   aliases: 'разгибание спины',      muscleGroup: 'Спина',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 11 },
+  { name: 'Arm curl (бицепс-тренажёр)',        aliases: 'бицепс машина',         muscleGroup: 'Бицепс',  equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 12 },
+  { name: 'Гантели на обе руки',               aliases: 'бицепс гантели',        muscleGroup: 'Бицепс',  equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: [], sortOrder: 13 },
+  { name: 'EZ-гриф (бицепс)',                  aliases: 'бицепс ez изогнутый',   muscleGroup: 'Бицепс',  equipment: 'Гриф',     twist: false, step: 2.5, settingsLabels: [], sortOrder: 14 },
+  { name: 'Arm extension (трицепс-блок)',      aliases: 'трицепс блок вниз',     muscleGroup: 'Трицепс', equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: [], sortOrder: 15 },
+  { name: 'Triceps press (жим трицепс)',       aliases: 'трицепс тренажёр',      muscleGroup: 'Трицепс', equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 16 },
+  { name: 'Abdominal (пресс)',                 aliases: 'скручивания',           muscleGroup: 'Пресс',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 17 },
+  { name: 'Torso rotation (повороты корпуса)', aliases: 'повороты туловища',     muscleGroup: 'Пресс',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 18 },
+  { name: 'Leg extension (разгибания ног)',    aliases: 'квадрицепс',            muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 19 },
+  { name: 'Seated leg curl (сгибания ног)',    aliases: 'бицепс бедра',          muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 20 },
+];
+
+// каталог v1 (до 2026-12-13) — для миграции на v2
+const SEED_EXERCISES_V1 = [
+  'Chest press (жим от груди)', 'Fly / Rear delt (бабочка)', 'Overhead press (жим вверх)',
+  'Lateral raise / махи гантелями', 'Pulldown (подтягивания/пуловер)', 'Row (тяга)',
+  'Back extension (гиперэкстензия)', 'Arm curl / гантели на обе руки', 'Arm curl / EZ-гриф',
+  'Arm extension / Triceps press', 'Abdominal (пресс)', 'Torso rotation (повороты корпуса)',
+  'Leg extension (разгибания ног)', 'Seated leg curl (сгибания ног)',
 ];
 
 export const MUSCLES = ['Грудь', 'Плечи', 'Спина', 'Бицепс', 'Трицепс', 'Пресс', 'Ноги'];
@@ -61,9 +77,35 @@ export async function ensureSeeds() {
   const cnt = await db.exercises.count();
   if (cnt === 0) {
     await db.exercises.bulkAdd(SEED_EXERCISES.map(e => ({ ...e, archived: false })));
+  } else {
+    await migrateSeedsV2();
   }
   const sCnt = await db.settings.get('app');
   if (!sCnt) await db.settings.put({ key: 'app', ...DEFAULT_SETTINGS });
+}
+
+// Миграция каталога на v2 (разделение склеенных упражнений):
+// старые объединённые записи без истории удаляются, с историей — архивируются,
+// новые отдельные упражнения добавляются.
+async function migrateSeedsV2() {
+  const s = await getSettings();
+  if ((s.seedV || 1) >= 2) return;
+  const v2Names = new Set(SEED_EXERCISES.map(e => e.name));
+  const all = await db.exercises.toArray();
+  for (const oldName of SEED_EXERCISES_V1) {
+    if (v2Names.has(oldName)) continue; // упражнение осталось в v2 как есть
+    const rec = all.find(e => e.name === oldName);
+    if (!rec) continue;
+    const hasSets = (await db.sets.where('exerciseId').equals(rec.id).count()) > 0;
+    if (hasSets) await db.exercises.update(rec.id, { archived: true });
+    else await db.exercises.delete(rec.id);
+  }
+  const names = new Set((await db.exercises.toArray()).map(e => e.name));
+  let order = 100;
+  for (const e of SEED_EXERCISES) {
+    if (!names.has(e.name)) await db.exercises.add({ ...e, archived: false, sortOrder: order++ });
+  }
+  await saveSettings({ seedV: 2 });
 }
 
 export async function getSettings() {

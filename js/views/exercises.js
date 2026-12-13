@@ -63,17 +63,23 @@ function editSheet(e, main) {
       <div class="field"><label>Группа мышц</label><select id="f-muscle">${MUSCLES.map(m => `<option ${v.muscleGroup === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="field"><label>Оборудование</label><select id="f-eq">${EQUIPMENT.map(m => `<option ${v.equipment === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
     </div>
+
+    <div class="small muted" style="margin:16px 0 10px;font-weight:600">Как вводить вес на этом тренажёре</div>
     <div class="field-row">
-      <div class="field"><label>Шаг веса, кг (для кнопок −/+)</label><input type="number" id="f-step" value="${v.step}" step="0.5" min="0.5"></div>
+      <div class="field"><label>Шаг веса, кг</label><input type="number" id="f-step" value="${v.step}" step="0.5" min="0.5"></div>
       <div class="field" style="justify-content:flex-end">
-        <label>Twist Select (Cybex)</label>
+        <label>Ручка Twist Select</label>
         <label style="display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer">
-          <input type="checkbox" id="f-twist" ${v.twist ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> ручка 0/5/10/15 на стеке
+          <input type="checkbox" id="f-twist" ${v.twist ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> есть (Cybex 0/5/10/15)
         </label>
       </div>
     </div>
-    <div class="field"><label>Настройки тренажёра (через запятую)</label>
+    <div class="hint" style="margin:-4px 0 12px">«Шаг» — на сколько меняют кнопки −/+ у веса (плита стека или 2,5 кг у гантелей). «Twist» включает помощник «плита + ручка → кг» при записи тренировки.</div>
+
+    <div class="field"><label>Что настраивать на тренажёре (через запятую)</label>
       <input type="text" id="f-settings" value="${esc((v.settingsLabels || []).join(', '))}" placeholder="Сиденье, Дуга…"></div>
+    <div class="hint" style="margin:-4px 0 12px">Каждая настройка станет полем в тренировке и будет сохраняться с подходом — чтобы каждый раз ставить то же сиденье.</div>
+
     <div class="btn-row mt">
       <button class="btn ghost" id="f-cancel">Отмена</button>
       <button class="btn primary" id="f-save">${isNew ? 'Добавить' : 'Сохранить'}</button>
