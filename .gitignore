@@ -1,0 +1,5 @@
+node_modules/
+tools/out/
+.playwright-mcp/
+*.log
+.DS_Store

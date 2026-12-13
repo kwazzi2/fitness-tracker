@@ -1,0 +1,184 @@
+// ============ База данных (Dexie / IndexedDB) ============
+export const db = new Dexie('fitnessTracker');
+db.version(1).stores({
+  exercises: '++id, sortOrder, muscleGroup, archived',
+  workouts:  '++id, date',
+  sets:      '++id, workoutId, exerciseId, date',
+  foodEntries: '++id, date, meal',
+  foodProducts: '++id, name, isFavorite',
+  dayLogs:   'date',
+  goals:     '++id, from',
+  settings:  'key',
+});
+
+// ---- Стартовый каталог упражнений (Cybex, всё редактируемо в приложении) ----
+const SEED_EXERCISES = [
+  { name: 'Chest press (жим от груди)',      aliases: 'жим грудь',        muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 1 },
+  { name: 'Fly / Rear delt (бабочка)',       aliases: 'fly задняя дельта',muscleGroup: 'Грудь',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 2 },
+  { name: 'Overhead press (жим вверх)',      aliases: 'жим плечи',        muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 3 },
+  { name: 'Lateral raise / махи гантелями',  aliases: 'махи гантели скамья', muscleGroup: 'Плечи', equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: ['Угол скамьи'], sortOrder: 4 },
+  { name: 'Pulldown (подтягивания/пуловер)', aliases: 'верхний блок подтягивания', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Валики'], sortOrder: 5 },
+  { name: 'Row (тяга)',                      aliases: 'тяга горизонтальный блок гребля', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Грудная подушка'], sortOrder: 6 },
+  { name: 'Back extension (гиперэкстензия)', aliases: 'разгибание спины', muscleGroup: 'Спина',  equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 7 },
+  { name: 'Arm curl / гантели на обе руки',  aliases: 'бицепс гантели',   muscleGroup: 'Бицепс',  equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: [], sortOrder: 8 },
+  { name: 'Arm curl / EZ-гриф',              aliases: 'бицепс ez',        muscleGroup: 'Бицепс',  equipment: 'Гриф',     twist: false, step: 2.5, settingsLabels: [], sortOrder: 9 },
+  { name: 'Arm extension / Triceps press',   aliases: 'трицепс блок',     muscleGroup: 'Трицепс', equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: [], sortOrder: 10 },
+  { name: 'Abdominal (пресс)',               aliases: 'пресс скручивания',muscleGroup: 'Пресс',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: [], sortOrder: 11 },
+  { name: 'Torso rotation (повороты корпуса)', aliases: 'повороты туловища', muscleGroup: 'Пресс', equipment: 'Тренажёр', twist: true, step: 5, settingsLabels: [], sortOrder: 12 },
+  { name: 'Leg extension (разгибания ног)',  aliases: 'квадрицепс',       muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 13 },
+  { name: 'Seated leg curl (сгибания ног)',  aliases: 'бицепс бедра',     muscleGroup: 'Ноги',    equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 14 },
+];
+
+export const MUSCLES = ['Грудь', 'Плечи', 'Спина', 'Бицепс', 'Трицепс', 'Пресс', 'Ноги'];
+export const EQUIPMENT = ['Тренажёр', 'Блок', 'Гантели', 'Гриф', 'Вес тела'];
+export const MEALS = [
+  { key: 'breakfast', name: 'Завтрак' },
+  { key: 'lunch', name: 'Обед' },
+  { key: 'dinner', name: 'Ужин' },
+  { key: 'snack', name: 'Перекус' },
+];
+
+export const DEFAULT_SETTINGS = {
+  theme: 'dark',            // dark | light | system
+  restSec: 90,              // таймер отдыха, сек
+  restAuto: true,           // автозапуск при сохранении подхода
+  twistMap: { 0: 0, 5: 2.27, 10: 4.54, 15: 6.8 }, // Twist Select Cybex: позиция -> добавка кг
+  twistInfo: 'Ручка Twist Select на блочных тренажёрах Cybex (Eagle NX, Prestige, VR3) добавляет 0/5/10/15 фунтов ≈ 0/2,3/4,5/6,8 кг сверх выбранной плиты стека.',
+  weekStart: 1,             // 1 = понедельник
+  vibrateOn: true,
+};
+export const DEFAULT_GOAL = { kcal: 2200, protein: 140, fat: 75, carbs: 220, steps: 10000, targetWeight: null };
+
+export const TWIST_POSITIONS = [0, 5, 10, 15];
+
+let settingsCache = null;
+
+export async function ensureSeeds() {
+  const cnt = await db.exercises.count();
+  if (cnt === 0) {
+    await db.exercises.bulkAdd(SEED_EXERCISES.map(e => ({ ...e, archived: false })));
+  }
+  const sCnt = await db.settings.get('app');
+  if (!sCnt) await db.settings.put({ key: 'app', ...DEFAULT_SETTINGS });
+}
+
+export async function getSettings() {
+  if (!settingsCache) {
+    const row = await db.settings.get('app');
+    settingsCache = { ...DEFAULT_SETTINGS, ...(row || {}) };
+  }
+  return settingsCache;
+}
+export async function saveSettings(patch) {
+  const cur = await getSettings();
+  settingsCache = { ...cur, ...patch };
+  await db.settings.put({ key: 'app', ...settingsCache });
+  return settingsCache;
+}
+
+// Цель, действующая на дату (последняя с from <= date)
+export async function goalFor(date) {
+  const goals = await db.goals.where('from').belowOrEqual(date).toArray();
+  if (!goals.length) return { ...DEFAULT_GOAL };
+  goals.sort((a, b) => (a.from < b.from ? 1 : -1));
+  const g = goals[0];
+  return { ...DEFAULT_GOAL, ...g };
+}
+export async function goalsHistory() {
+  return (await db.goals.toArray()).sort((a, b) => (a.from < b.from ? 1 : -1));
+}
+
+// ---- Тренировки ----
+export async function workoutByDate(date) {
+  return (await db.workouts.where('date').equals(date).toArray())[0] || null;
+}
+export async function getOrCreateWorkout(date) {
+  let w = await workoutByDate(date);
+  if (!w) { const id = await db.workouts.add({ date, notes: '', createdAt: Date.now() }); w = await db.workouts.get(id); }
+  return w;
+}
+export function e1rm(w, r) { return w && r ? w * (1 + r / 30) : 0; }
+
+// Последняя сессия упражнения до даты (не включая её)
+export async function lastSession(exerciseId, beforeDate) {
+  const sets = await db.sets.where('exerciseId').equals(exerciseId)
+    .and(s => s.date < beforeDate).toArray();
+  if (!sets.length) return null;
+  sets.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt);
+  const lastDate = sets[sets.length - 1].date;
+  return { date: lastDate, sets: sets.filter(s => s.date === lastDate) };
+}
+// Рекорды упражнения до даты
+export async function recordsBefore(exerciseId, beforeDate) {
+  const sets = await db.sets.where('exerciseId').equals(exerciseId)
+    .and(s => s.date < beforeDate).toArray();
+  let maxW = 0, maxE = 0;
+  for (const s of sets) {
+    if (s.weightKg > maxW) maxW = s.weightKg;
+    const e = e1rm(s.weightKg, s.reps);
+    if (e > maxE) maxE = e;
+  }
+  return { maxW, maxE };
+}
+// Последние рабочие веса (уникальные, свежие сверху)
+export async function recentWeights(exerciseId, limit = 4) {
+  const sets = await db.sets.where('exerciseId').equals(exerciseId).toArray();
+  sets.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+  const out = [];
+  for (const s of sets) {
+    if (!out.includes(s.weightKg)) out.push(s.weightKg);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+// ---- Питание ----
+export async function foodForDate(date) {
+  return db.foodEntries.where('date').equals(date).toArray();
+}
+export function foodTotals(entries) {
+  const t = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+  for (const e of entries) { t.kcal += e.kcal || 0; t.protein += e.protein || 0; t.fat += e.fat || 0; t.carbs += e.carbs || 0; }
+  return t;
+}
+
+// ---- Дневник дня ----
+export async function dayLog(date) {
+  const r = await db.dayLogs.get(date);
+  return r || { date, bodyWeight: null, steps: null, waist: null, chest: null, hips: null, notes: '' };
+}
+export async function weightEntries(from, to) {
+  const rows = await db.dayLogs.toArray();
+  return rows.filter(r => r.bodyWeight && r.date >= from && r.date <= to)
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+// Полный дамп для бэкапа
+export async function exportDump() {
+  return {
+    meta: { app: 'fitness-tracker', version: 1, exportedAt: new Date().toISOString() },
+    exercises: await db.exercises.toArray(),
+    workouts: await db.workouts.toArray(),
+    sets: await db.sets.toArray(),
+    foodEntries: await db.foodEntries.toArray(),
+    foodProducts: await db.foodProducts.toArray(),
+    dayLogs: await db.dayLogs.toArray(),
+    goals: await db.goals.toArray(),
+    settings: await db.settings.toArray(),
+  };
+}
+export async function importDump(dump) {
+  if (!dump || dump.meta?.app !== 'fitness-tracker') throw new Error('Файл не похож на бэкап Фитнес-дневника');
+  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.foodEntries, db.foodProducts, db.dayLogs, db.goals, db.settings], async () => {
+    await Promise.all([db.exercises, db.workouts, db.sets, db.foodEntries, db.foodProducts, db.dayLogs, db.goals, db.settings].map(t => t.clear()));
+    if (dump.exercises?.length) await db.exercises.bulkAdd(dump.exercises, { allKeys: true });
+    if (dump.workouts?.length) await db.workouts.bulkAdd(dump.workouts, { allKeys: true });
+    if (dump.sets?.length) await db.sets.bulkAdd(dump.sets, { allKeys: true });
+    if (dump.foodEntries?.length) await db.foodEntries.bulkAdd(dump.foodEntries, { allKeys: true });
+    if (dump.foodProducts?.length) await db.foodProducts.bulkAdd(dump.foodProducts, { allKeys: true });
+    if (dump.dayLogs?.length) await db.dayLogs.bulkAdd(dump.dayLogs, { allKeys: true });
+    if (dump.goals?.length) await db.goals.bulkAdd(dump.goals, { allKeys: true });
+    if (dump.settings?.length) await db.settings.bulkAdd(dump.settings, { allKeys: true });
+  });
+  settingsCache = null;
+}
