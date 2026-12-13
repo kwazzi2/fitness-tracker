@@ -1,8 +1,10 @@
 // ============ Настройки: тема, таймер отдыха, Twist Select, установка PWA ============
-import { getSettings, saveSettings } from '../db.js';
-import { $, $$, toast, el } from '../util.js';
+import { getSettings, saveSettings, resetAll } from '../db.js';
+import { $, $$, toast, el, openSheet, vibrate } from '../util.js';
 import { canInstall, promptInstall } from '../app.js';
 import { icon } from '../icons.js';
+
+const RESET_PIN = '7777'; // пин-код полного сброса данных
 
 export async function render(main) {
   const s = await getSettings();
@@ -55,6 +57,12 @@ export async function render(main) {
         <button data-w="1" class="${s.weekStart === 1 ? 'active' : ''}">Понедельник</button>
         <button data-w="0" class="${s.weekStart === 0 ? 'active' : ''}">Воскресенье</button>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><h3>Сброс</h3></div>
+      <div class="hint" style="margin-bottom:10px">Полное обнуление дневника: тренировки, подходы, еда, вес, шаги, замеры, цели и настройки. Защищено пин-кодом.</div>
+      <button class="btn danger" id="reset-btn" style="width:100%">${icon('trash', 16)} Сбросить все данные</button>
     </div>
 
     <div class="card">
@@ -115,5 +123,34 @@ export async function render(main) {
     const b = e.target.closest('[data-w]'); if (!b) return;
     await saveSettings({ weekStart: +b.dataset.w });
     $$('#week-seg button', main).forEach(x => x.classList.toggle('active', x === b));
+  });
+
+  // полный сброс по пин-коду
+  $('#reset-btn', main).addEventListener('click', () => {
+    const form = el(`<div>
+      <div class="hint" style="margin-bottom:14px">Будут удалены без возврата: все тренировки и подходы, записи еды, вес, шаги, замеры, цели и настройки. Каталог упражнений вернётся к заводскому списку.<br><br>Если данные ещё нужны — сначала сделайте бэкап: Ещё → Экспорт и бэкап.</div>
+      <div class="field"><label>Пин-код</label>
+        <input type="password" id="reset-pin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+          style="text-align:center;font:600 24px var(--mono);letter-spacing:14px;padding:12px 14px">
+      </div>
+      <button class="btn danger lg" id="reset-go" style="width:100%">${icon('trash', 16)} Стереть все данные</button>
+    </div>`);
+    const sheet = openSheet('Сброс данных', form);
+    const pinInp = form.querySelector('#reset-pin');
+    pinInp.addEventListener('input', () => { pinInp.value = pinInp.value.replace(/\D/g, '').slice(0, 4); });
+    form.querySelector('#reset-go').addEventListener('click', async () => {
+      if (pinInp.value !== RESET_PIN) {
+        toast('Неверный пин-код', 'warn');
+        vibrate([40, 60, 40]);
+        pinInp.value = '';
+        pinInp.focus();
+        return;
+      }
+      sheet.close();
+      await resetAll();
+      toast('Все данные удалены', 'ok');
+      vibrate(30);
+      setTimeout(() => location.reload(), 800);
+    });
   });
 }

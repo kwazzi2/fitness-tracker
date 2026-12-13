@@ -199,6 +199,17 @@ export async function weightEntries(from, to) {
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
+// Полный сброс: очистка всех таблиц, заводские настройки и каталог упражнений
+export async function resetAll() {
+  const tables = [db.exercises, db.workouts, db.sets, db.foodEntries, db.foodProducts, db.dayLogs, db.goals, db.settings];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map(t => t.clear()));
+    await db.exercises.bulkAdd(SEED_EXERCISES.map(e => ({ ...e, archived: false })));
+    await db.settings.put({ key: 'app', ...DEFAULT_SETTINGS, seedV: 2 });
+  });
+  settingsCache = null;
+}
+
 // Полный дамп для бэкапа
 export async function exportDump() {
   return {
