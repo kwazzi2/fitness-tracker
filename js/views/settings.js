@@ -6,6 +6,11 @@ import { canInstall, promptInstall } from '../app.js';
 export async function render(main) {
   const s = await getSettings();
   main.innerHTML = `
+    <div class="card">
+      <div class="card-title"><h3>🛡 Хранилище данных</h3><span class="val" id="st-mode"></span></div>
+      <div class="hint" style="margin-bottom:10px" id="st-hint"></div>
+      <button class="btn ghost" id="st-persist" style="width:100%;display:none">Запросить защиту от автоочистки</button>
+    </div>
     <div class="card" id="install-card" style="display:none">
       <div class="card-title"><h3>📲 Установка</h3></div>
       <div class="hint" style="margin-bottom:10px">Установите приложение на главный экран — оно будет работать офлайн, как обычное.</div>
@@ -66,6 +71,29 @@ export async function render(main) {
       if (ok) { toast('Установлено ✓', 'ok'); $('#install-card', main).style.display = 'none'; }
     });
   }
+
+  // статус хранилища (защита от автоочистки браузером)
+  const drawStorage = async () => {
+    const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
+    const mode = $('#st-mode', main), hint = $('#st-hint', main), btn = $('#st-persist', main);
+    if (persisted === null) { mode.textContent = '—'; hint.textContent = 'Браузер не поддерживает управление хранилищем.'; return; }
+    if (persisted) {
+      mode.textContent = 'защищено ✓';
+      mode.style.color = 'var(--ok)';
+      hint.textContent = 'Данные помечены как постоянные: браузер не удалит их при нехватке места. Всё равно не удаляйте иконку приложения и не чистите «данные сайтов» — от этого защита не спасает.';
+      btn.style.display = 'none';
+    } else {
+      mode.textContent = 'обычное';
+      hint.textContent = 'При сильной нехватке памяти телефона браузер может удалить данные редко открываемых сайтов. Нажмите кнопку, чтобы пометить хранилище как постоянное.';
+      btn.style.display = '';
+    }
+  };
+  drawStorage();
+  $('#st-persist', main)?.addEventListener('click', async () => {
+    const ok = navigator.storage?.persist ? await navigator.storage.persist() : false;
+    if (ok) toast('Хранилище защищено ✓', 'ok'); else toast('Браузер пока не дал защиту — она выдаётся автоматически после регулярного использования приложения', 'warn');
+    drawStorage();
+  });
 
   $('#theme-seg', main).addEventListener('click', async e => {
     const b = e.target.closest('[data-t]'); if (!b) return;

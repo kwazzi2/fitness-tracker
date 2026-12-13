@@ -177,6 +177,8 @@ async function route() {
 // ---- Старт ----
 (async function boot() {
   await ensureSeeds();
+  // защитить данные от автоочистки браузером при нехватке места
+  try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch {}
   const s = await getSettings();
   applyTheme(s.theme);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
