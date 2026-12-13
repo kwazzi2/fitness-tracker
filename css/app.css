@@ -182,11 +182,13 @@ html[data-theme="light"] .chip.active { color: #fff; }
 .chip-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .chip-row::-webkit-scrollbar { display: none; }
 
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-.field > label { font-size: 12px; color: var(--muted); font-weight: 400; letter-spacing: .01em; }
-.field-row { display: flex; gap: 12px; }
-.field-row .field { flex: 1; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 0; }
+.field > label { font-size: 12px; color: var(--muted); font-weight: 400; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field-row { display: flex; gap: 12px; min-width: 0; }
+.field-row .field { flex: 1; min-width: 0; }
 .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 /* Степпер −/+ */
 .stepper {

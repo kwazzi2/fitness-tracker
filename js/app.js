@@ -1,6 +1,6 @@
 // ============ Оболочка приложения: роутер, тема, таймер отдыха, установка PWA ============
 import { ensureSeeds, getSettings, saveSettings } from './db.js';
-import { el, $, $$, todayStr, vibrate } from './util.js';
+import { el, $, $$, todayStr, vibrate, isNative } from './util.js';
 import { icon } from './icons.js';
 import * as dashboard from './views/dashboard.js';
 import * as nutrition from './views/nutrition.js';
@@ -66,7 +66,16 @@ function moreMenu(container) {
 
 function applyTheme(theme) {
   const sys = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  document.documentElement.dataset.theme = theme === 'system' ? sys : theme;
+  const t = theme === 'system' ? sys : theme;
+  document.documentElement.dataset.theme = t;
+  // статус-бар Android-приложения под цвет темы
+  if (isNative()) {
+    try {
+      const { StatusBar, Style } = window.Capacitor.Plugins;
+      StatusBar.setStyle({ style: t === 'dark' ? Style.Dark : Style.Light });
+      StatusBar.setBackgroundColor({ color: t === 'dark' ? '#141415' : '#f7f4ee' });
+    } catch {}
+  }
 }
 
 let deferredPrompt = null;
@@ -188,7 +197,20 @@ async function route() {
   window.addEventListener('hashchange', route);
   if (!location.hash) location.hash = '#/today';
   await route();
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // Android: кнопка «Назад» — сначала на «Сегодня», затем выход
+  if (isNative()) {
+    try {
+      const { App } = window.Capacitor.Plugins;
+      App.addListener('backButton', () => {
+        if (location.hash !== '#/today' && location.hash !== '' && location.hash !== '#/') {
+          location.hash = '#/today';
+        } else {
+          App.exitApp();
+        }
+      });
+    } catch {}
+  }
+  if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     try {
       let reloadedBySw = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {

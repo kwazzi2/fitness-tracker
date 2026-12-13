@@ -142,10 +142,32 @@ export function bindStepper(root, id, onInput) {
 }
 
 // ---- Скачивание файла ----
-export function downloadBlob(blob, filename) {
+// В браузере: обычное скачивание. В Android-приложении (Capacitor): во временное
+// хранилище + системное «Поделиться/Сохранить».
+export async function downloadBlob(blob, filename) {
+  const cap = window.Capacitor;
+  if (cap?.isNativePlatform?.()) {
+    const { Filesystem, Directory, Share } = cap.Plugins;
+    const base64 = await blobToBase64(blob);
+    const res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
+    await Share.share({ title: filename, url: res.uri, dialogTitle: 'Сохранить или отправить файл' });
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = el(`<a href="${url}" download="${filename}"></a>`);
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
 }
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+// Нативная платформа (Android-приложение)?
+export const isNative = () => !!window.Capacitor?.isNativePlatform?.();

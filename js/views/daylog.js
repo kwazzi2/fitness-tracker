@@ -42,10 +42,10 @@ async function draw(main) {
       <div class="field"><label>Шаги</label>${stepperHTML('st-s', log.steps ?? '', { step: 500, unit: 'шаг' })}</div>
     </div>
     <details class="accordion"><summary>Замеры (необязательно)</summary>
-      <div class="field-row" style="margin-top:8px">
-        <div class="field"><label>Талия, см</label>${stepperHTML('st-waist', log.waist ?? '', { step: 0.5, unit: 'см' })}</div>
-        <div class="field"><label>Грудь, см</label>${stepperHTML('st-chest', log.chest ?? '', { step: 0.5, unit: 'см' })}</div>
-        <div class="field"><label>Бёдра, см</label>${stepperHTML('st-hips', log.hips ?? '', { step: 0.5, unit: 'см' })}</div>
+      <div class="grid-3" style="margin-top:8px">
+        <div class="field"><label>Талия</label><input type="number" id="in-waist" value="${log.waist ?? ''}" step="0.5" placeholder="см"></div>
+        <div class="field"><label>Грудь</label><input type="number" id="in-chest" value="${log.chest ?? ''}" step="0.5" placeholder="см"></div>
+        <div class="field"><label>Бёдра</label><input type="number" id="in-hips" value="${log.hips ?? ''}" step="0.5" placeholder="см"></div>
       </div>
     </details>
     <div class="field"><label>Заметки дня</label>
@@ -56,9 +56,9 @@ async function draw(main) {
   const vals = { bodyWeight: log.bodyWeight ?? null, steps: log.steps ?? null, waist: log.waist ?? null, chest: log.chest ?? null, hips: log.hips ?? null };
   bindStepper(form, 'st-w', v => vals.bodyWeight = v);
   bindStepper(form, 'st-s', v => vals.steps = v);
-  bindStepper(form, 'st-waist', v => vals.waist = v);
-  bindStepper(form, 'st-chest', v => vals.chest = v);
-  bindStepper(form, 'st-hips', v => vals.hips = v);
+  for (const [id, key] of [['in-waist', 'waist'], ['in-chest', 'chest'], ['in-hips', 'hips']]) {
+    form.querySelector('#' + id)?.addEventListener('input', e => { vals[key] = e.target.value === '' ? null : +e.target.value; });
+  }
   $('#d-save', form).addEventListener('click', async () => {
     const notes = $('#d-notes', form).value;
     await db.dayLogs.put({ date: curDate, ...vals, notes });

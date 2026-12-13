@@ -42,7 +42,7 @@ export async function render(main) {
     <div class="card">
       <div class="card-title"><h3>Twist Select (Cybex)</h3></div>
       <div class="hint" style="margin-bottom:10px">${s.twistInfo}</div>
-      <div class="field-row">
+      <div class="grid-2">
         ${[0, 5, 10, 15].map(p => `<div class="field"><label>Позиция ${p} → кг</label>
           <input type="number" step="0.05" data-twist="${p}" value="${s.twistMap[p]}"></div>`).join('')}
       </div>

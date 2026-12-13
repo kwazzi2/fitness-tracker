@@ -1,0 +1,11 @@
+{
+  "appId": "com.kwazzi.fitness",
+  "appName": "Фитнес-дневник",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
