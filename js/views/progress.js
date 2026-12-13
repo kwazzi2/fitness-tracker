@@ -84,6 +84,8 @@ async function drawExercise(body, main) {
   }
   for (const ses of sessions) {
     ses.topW = Math.max(...ses.sets.map(x => x.weightKg));
+    ses.cwMin = Math.min(...ses.sets.map(x => x.weightKg));
+    ses.maxR = Math.max(...ses.sets.map(x => x.reps));
     ses.bestE = Math.max(...ses.sets.map(x => e1rm(x.weightKg, x.reps)));
     ses.vol = ses.sets.reduce((a, x) => a + x.weightKg * x.reps, 0);
   }
@@ -94,23 +96,42 @@ async function drawExercise(body, main) {
   }
   const labels = sessions.map(x => ruDate(x.date));
   const cfg = chartBase();
+  const cw = !!ex.counterweight; // тренажёр с противовесом: меньше вес = тяжелее
   exBody.innerHTML = `
     <div class="card">
       <div class="stat-grid" style="margin-bottom:10px">
-        <div class="stat"><div class="s-val">${fmtNum(Math.max(...sessions.map(x => x.topW)))}</div><div class="s-name">макс. вес, кг</div></div>
-        <div class="stat"><div class="s-val">${fmtNum(Math.max(...sessions.map(x => x.bestE)))}</div><div class="s-name">лучший e1RM</div></div>
-        <div class="stat"><div class="s-val">${fmtNum(Math.round(Math.max(...sessions.map(x => x.vol))), 0)}</div><div class="s-name">макс. объём сессии, кг</div></div>
+        ${cw
+          ? `<div class="stat"><div class="s-val">${fmtNum(Math.min(...sessions.map(x => x.cwMin)))}</div><div class="s-name">мин. противовес, кг</div></div>
+             <div class="stat"><div class="s-val">${Math.max(...sessions.map(x => x.maxR))}</div><div class="s-name">макс. повторы</div></div>
+             <div class="stat"><div class="s-val">${sets.length}</div><div class="s-name">подходов всего</div></div>`
+          : `<div class="stat"><div class="s-val">${fmtNum(Math.max(...sessions.map(x => x.topW)))}</div><div class="s-name">макс. вес, кг</div></div>
+             <div class="stat"><div class="s-val">${fmtNum(Math.max(...sessions.map(x => x.bestE)))}</div><div class="s-name">лучший e1RM</div></div>
+             <div class="stat"><div class="s-val">${fmtNum(Math.round(Math.max(...sessions.map(x => x.vol))), 0)}</div><div class="s-name">макс. объём сессии, кг</div></div>`}
         <div class="stat"><div class="s-val">${sessions.length}</div><div class="s-name">тренировок</div></div>
       </div>
       <div class="chart-box"><canvas id="c-ex"></canvas></div>
-      <div class="small muted mt" style="text-align:center">e1RM = вес × (1 + повторы/30) — оценка максимума на 1 повтор</div>
+      <div class="small muted mt" style="text-align:center">${cw
+        ? 'Противовес: рост силы — это снижение веса на стеке (график вниз = прогресс)'
+        : 'e1RM = вес × (1 + повторы/30) — оценка максимума на 1 повтор'}</div>
     </div>
     <div class="card">
       <div class="card-title"><h3>История по тренировкам</h3></div>
       <div class="table-wrap"><table class="hist">
-        <tr><th>Дата</th><th>Подходов</th><th>Топ вес</th><th>e1RM</th><th>Объём</th><th>Δ топа</th></tr>
+        ${cw
+          ? `<tr><th>Дата</th><th>Подходов</th><th>Мин. противовес</th><th>Макс. повторы</th><th>Δ мин.</th></tr>`
+          : `<tr><th>Дата</th><th>Подходов</th><th>Топ вес</th><th>e1RM</th><th>Объём</th><th>Δ топа</th></tr>`}
         ${[...sessions].reverse().map((x, i, arr) => {
           const prev = arr[i + 1];
+          if (cw) {
+            const d = prev ? round1(x.cwMin - prev.cwMin) : null;
+            return `<tr>
+              <td>${ruDate(x.date)}</td>
+              <td>${x.sets.length}</td>
+              <td>${fmtNum(x.cwMin)}</td>
+              <td>${x.maxR}</td>
+              <td class="${d == null ? '' : d < 0 ? 'pos' : d > 0 ? 'neg' : ''}">${d == null ? '—' : (d > 0 ? '+' : '') + fmtNum(d)}</td>
+            </tr>`;
+          }
           const d = prev ? round1(x.topW - prev.topW) : null;
           return `<tr>
             <td>${ruDate(x.date)}</td>
@@ -129,10 +150,12 @@ async function drawExercise(body, main) {
     type: 'line',
     data: {
       labels,
-      datasets: [
-        { label: 'Топ вес, кг', data: sessions.map(x => x.topW), borderColor: cc.accent, backgroundColor: 'rgba(229,72,77,.10)', fill: true, tension: .32, borderWidth: 2, pointRadius: 3 },
-        { label: 'e1RM', data: sessions.map(x => round1(x.bestE)), borderColor: cc.neutral, borderDash: [6, 4], tension: .32, borderWidth: 1.5, pointRadius: 2 },
-      ],
+      datasets: cw
+        ? [{ label: 'Мин. противовес, кг', data: sessions.map(x => x.cwMin), borderColor: cc.accent, backgroundColor: 'rgba(229,72,77,.10)', fill: true, tension: .32, borderWidth: 2, pointRadius: 3 }]
+        : [
+            { label: 'Топ вес, кг', data: sessions.map(x => x.topW), borderColor: cc.accent, backgroundColor: 'rgba(229,72,77,.10)', fill: true, tension: .32, borderWidth: 2, pointRadius: 3 },
+            { label: 'e1RM', data: sessions.map(x => round1(x.bestE)), borderColor: cc.neutral, borderDash: [6, 4], tension: .32, borderWidth: 1.5, pointRadius: 2 },
+          ],
     },
     options: cfg,
   }));

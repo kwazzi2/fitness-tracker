@@ -36,7 +36,7 @@ export async function render(main, hash) {
         <div class="avatar-ico">${icon('dumbbell')}${e.twist ? '<span class="plate-flag"></span>' : ''}</div>
         <div class="grow">
           <div class="title">${esc(e.name)} ${e.archived ? '<span class="tag">архив</span>' : ''}</div>
-          <div class="sub">${esc(e.equipment)} · шаг ${e.step} кг${e.twist ? ' · Twist' : ''}${e.settingsLabels?.length ? ' · ' + esc(e.settingsLabels.join(', ')) : ''}${counts.get(e.id) ? ` · подходов: ${counts.get(e.id)}` : ''}</div>
+          <div class="sub">${esc(e.equipment)} · шаг ${e.step} кг${e.twist ? ' · Twist' : ''}${e.counterweight ? ' · противовес (меньше = тяжелее)' : ''}${e.settingsLabels?.length ? ' · ' + esc(e.settingsLabels.join(', ')) : ''}${counts.get(e.id) ? ` · подходов: ${counts.get(e.id)}` : ''}</div>
         </div>
         <button class="icon-btn" data-edit="${e.id}">${icon('pencil', 16)}</button>
       </div>`);
@@ -55,7 +55,7 @@ export async function render(main, hash) {
 
 function editSheet(e, main) {
   const isNew = !e;
-  const v = e || { name: '', aliases: '', muscleGroup: MUSCLES[0], equipment: EQUIPMENT[0], twist: false, step: 5, settingsLabels: [] };
+  const v = e || { name: '', aliases: '', muscleGroup: MUSCLES[0], equipment: EQUIPMENT[0], twist: false, counterweight: false, step: 5, settingsLabels: [] };
   const form = el(`<div>
     <div class="field"><label>Название</label><input type="text" id="f-name" value="${esc(v.name)}" placeholder="Напр. Chest press"></div>
     <div class="field"><label>Псевдонимы для поиска (через запятую)</label><input type="text" id="f-aliases" value="${esc(v.aliases || '')}" placeholder="жим, грудь…"></div>
@@ -75,6 +75,16 @@ function editSheet(e, main) {
       </div>
     </div>
     <div class="hint" style="margin:-4px 0 12px">«Шаг» — на сколько меняют кнопки −/+ у веса (плита стека или 2,5 кг у гантелей). «Twist» включает помощник «плита + ручка → кг» при записи тренировки.</div>
+
+    <div class="field-row">
+      <div class="field" style="justify-content:flex-end">
+        <label>Противовес (гравитрон)</label>
+        <label style="display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer">
+          <input type="checkbox" id="f-cw" ${v.counterweight ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> меньше вес = тяжелее
+        </label>
+      </div>
+    </div>
+    <div class="hint" style="margin:-4px 0 12px">Для тренажёров, где вес помогает вам (подтягивания/отжимания с противовесом): рекорд ставится за меньший выбранный вес, e1RM не считается.</div>
 
     <div class="field"><label>Что настраивать на тренажёре (через запятую)</label>
       <input type="text" id="f-settings" value="${esc((v.settingsLabels || []).join(', '))}" placeholder="Сиденье, Дуга…"></div>
@@ -97,6 +107,7 @@ function editSheet(e, main) {
       muscleGroup: form.querySelector('#f-muscle').value,
       equipment: form.querySelector('#f-eq').value,
       twist: form.querySelector('#f-twist').checked,
+      counterweight: form.querySelector('#f-cw').checked,
       step: +form.querySelector('#f-step').value || 5,
       settingsLabels: form.querySelector('#f-settings').value.split(',').map(s => s.trim()).filter(Boolean),
       archived: false,

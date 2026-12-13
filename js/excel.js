@@ -74,9 +74,11 @@ export async function buildWorkbook(from, to) {
       byEx.get(s.exerciseId).push(s);
     }
     for (const [exId, arr] of byEx) {
+      const cw = !!exMap.get(exId)?.counterweight; // противовес: меньше вес = тяжелее
       const before = from ? sets.filter(s => s.exerciseId === exId && s.date < from) : [];
       let maxW = Math.max(0, ...before.map(s => s.weightKg));
       let maxE = Math.max(0, ...before.map(s => e1rm(s.weightKg, s.reps)));
+      let minW = before.length ? Math.min(...before.map(s => s.weightKg)) : null;
       // по сессиям (датам): сначала пометить подходы сессии против прошлых рекордов, потом обновить рекорды
       let curDateS = null;
       const toApply = [];
@@ -84,11 +86,14 @@ export async function buildWorkbook(from, to) {
         if (s.date !== curDateS) {
           maxW = Math.max(maxW, ...toApply.map(x => x.weightKg));
           maxE = Math.max(maxE, ...toApply.map(x => e1rm(x.weightKg, x.reps)));
+          minW = toApply.length ? Math.min(minW ?? Infinity, ...toApply.map(x => x.weightKg)) : minW;
           toApply.length = 0;
           curDateS = s.date;
         }
         // первая сессия упражнения (нет истории) не считается PR — как в экране тренировки
-        s.__pr = (maxW > 0 || maxE > 0) && (s.weightKg > maxW || e1rm(s.weightKg, s.reps) > maxE);
+        s.__pr = cw
+          ? (minW != null && s.weightKg < minW)
+          : ((maxW > 0 || maxE > 0) && (s.weightKg > maxW || e1rm(s.weightKg, s.reps) > maxE));
         toApply.push(s);
       }
     }
@@ -190,7 +195,7 @@ export async function buildWorkbook(from, to) {
   {
     const ws = wb.addWorksheet('Прогресс упражнений', { views: [{ state: 'frozen', ySplit: 1 }] });
     setWidths(ws, [17, 34, 9, 11, 9, 12, 11]);
-    ws.addRow(['Дата', 'Упражнение', 'Подходов', 'Топ вес, кг', 'e1RM', 'Объём, кг', 'Δ топа']);
+    ws.addRow(['Дата', 'Упражнение', 'Подходов', 'Вес, кг*', 'e1RM', 'Объём, кг', 'Δ веса']);
     styleHeader(ws, 1, 7);
     const sessions = [];
     const key = new Set();
@@ -203,25 +208,36 @@ export async function buildWorkbook(from, to) {
       return {
         ...ses,
         n: arr.length,
+        cw: !!exMap.get(ses.exerciseId)?.counterweight,
         top: Math.max(...arr.map(x => x.weightKg)),
+        cwMin: Math.min(...arr.map(x => x.weightKg)),
         bestE: Math.max(...arr.map(x => e1rm(x.weightKg, x.reps))),
         vol: arr.reduce((a, x) => a + x.weightKg * x.reps, 0),
       };
     });
     let lastTop = new Map();
     for (const r of rowsBySession) {
+      const metric = r.cw ? r.cwMin : r.top; // для противовеса прогресс = минимальный вес
       const prev = lastTop.get(r.exerciseId);
-      const delta = prev != null ? f1(r.top - prev) : null;
-      lastTop.set(r.exerciseId, r.top);
-      const row = ws.addRow([ruFullDate(r.date), exMap.get(r.exerciseId)?.name || '?', r.n, f1(r.top), f1(r.bestE), Math.round(r.vol), delta]);
+      const delta = prev != null ? f1(metric - prev) : null;
+      lastTop.set(r.exerciseId, metric);
+      const row = ws.addRow([ruFullDate(r.date), exMap.get(r.exerciseId)?.name || '?', r.n,
+        f1(metric), r.cw ? '—' : f1(r.bestE), r.cw ? '—' : Math.round(r.vol), delta]);
       row.getCell(4).numFmt = '0.0';
       row.getCell(5).numFmt = '0.0';
       row.getCell(6).numFmt = '# ##0';
       row.getCell(7).numFmt = '+0.0;-0.0;0.0';
-      if (delta != null) row.getCell(7).font = { bold: true, color: { argb: delta > 0 ? C.goodText : delta < 0 ? C.overText : 'FF404040' } };
+      // улучшение: обычные — рост веса, противовес — снижение
+      const better = r.cw ? delta < 0 : delta > 0;
+      const worse = r.cw ? delta > 0 : delta < 0;
+      if (delta != null) row.getCell(7).font = { bold: true, color: { argb: better ? C.goodText : worse ? C.overText : 'FF404040' } };
     }
     if (!rowsBySession.length) ws.addRow(['— нет тренировок в периоде —']).getCell(1).font = { italic: true, color: { argb: 'FF808080' } };
     styleBody(ws, 2, ws.rowCount, 7, [3, 4, 5, 6, 7]);
+    if (rowsBySession.some(r => r.cw)) {
+      const note = ws.addRow(['* для тренажёров с противовесом (гравитрон) — минимальный выбранный вес: чем он меньше, тем тяжелее упражнение; e1RM и объём для них не считаются']);
+      note.getCell(1).font = { italic: true, color: { argb: 'FF808080' } };
+    }
     ws.autoFilter = { from: 'A1', to: { row: 1, column: 7 } };
   }
 

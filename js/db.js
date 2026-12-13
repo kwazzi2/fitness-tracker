@@ -23,7 +23,7 @@ const SEED_EXERCISES = [
   { name: 'Overhead press (жим вверх)',        aliases: 'жим плечи',             muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 4 },
   { name: 'Lateral raise (махи в стороны)',    aliases: 'разведения плечи',      muscleGroup: 'Плечи',   equipment: 'Тренажёр', twist: true,  step: 5,   settingsLabels: ['Сиденье'], sortOrder: 5 },
   { name: 'Махи гантелями на скамье',          aliases: 'lateral гантели наклон', muscleGroup: 'Плечи',  equipment: 'Гантели',  twist: false, step: 2.5, settingsLabels: ['Угол скамьи'], sortOrder: 6 },
-  { name: 'Подтягивания в пуловере',           aliases: 'pullover',              muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Валики'], sortOrder: 7 },
+  { name: 'Подтягивания с противовесом (гравитрон)', aliases: 'гравитрон chin assist подтягивания', muscleGroup: 'Спина', equipment: 'Тренажёр', twist: false, counterweight: true, step: 5, settingsLabels: [], sortOrder: 7 },
   { name: 'Pulldown (тяга к груди)',           aliases: 'верхний блок к груди',  muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Сиденье', 'Валики'], sortOrder: 8 },
   { name: 'Тяга верхнего блока',               aliases: 'за голову обратный',    muscleGroup: 'Спина',   equipment: 'Блок',     twist: true,  step: 5,   settingsLabels: ['Сиденье', 'Валики'], sortOrder: 9 },
   { name: 'Row (тяга)',                        aliases: 'горизонтальный блок гребля', muscleGroup: 'Спина', equipment: 'Блок', twist: true, step: 5, settingsLabels: ['Сиденье', 'Грудная подушка'], sortOrder: 10 },
@@ -79,9 +79,10 @@ export async function ensureSeeds() {
     await db.exercises.bulkAdd(SEED_EXERCISES.map(e => ({ ...e, archived: false })));
   } else {
     await migrateSeedsV2();
+    await migrateSeedsV3();
   }
   const sCnt = await db.settings.get('app');
-  if (!sCnt) await db.settings.put({ key: 'app', ...DEFAULT_SETTINGS });
+  if (!sCnt) await db.settings.put({ key: 'app', ...DEFAULT_SETTINGS, seedV: 3 });
 }
 
 // Миграция каталога на v2 (разделение склеенных упражнений):
@@ -106,6 +107,30 @@ async function migrateSeedsV2() {
     if (!names.has(e.name)) await db.exercises.add({ ...e, archived: false, sortOrder: order++ });
   }
   await saveSettings({ seedV: 2 });
+}
+
+// Миграция v3: «Подтягивания в пуловере» — на самом деле гравитрон
+// (подтягивания с противовесом: чем меньше выбранный вес, тем тяжелее).
+// Переименовываем существующую запись с сохранением истории.
+async function migrateSeedsV3() {
+  const s = await getSettings();
+  if ((s.seedV || 1) >= 3) return;
+  const all = await db.exercises.toArray();
+  const old = all.find(e => e.name === 'Подтягивания в пуловере');
+  if (old) {
+    await db.exercises.update(old.id, {
+      name: 'Подтягивания с противовесом (гравитрон)',
+      aliases: [old.aliases, 'гравитрон chin assist'].filter(Boolean).join(', '),
+      counterweight: true,
+    });
+  } else if (!all.some(e => e.name === 'Подтягивания с противовесом (гравитрон)')) {
+    // совсем нет записи (могли удалить) — добавляем заново
+    const seed = SEED_EXERCISES.find(e => e.counterweight);
+    let order = 100;
+    for (const e of all) order = Math.max(order, (e.sortOrder || 0) + 1);
+    await db.exercises.add({ ...seed, archived: false, sortOrder: order });
+  }
+  await saveSettings({ seedV: 3 });
 }
 
 export async function getSettings() {
@@ -154,17 +179,18 @@ export async function lastSession(exerciseId, beforeDate) {
   const lastDate = sets[sets.length - 1].date;
   return { date: lastDate, sets: sets.filter(s => s.date === lastDate) };
 }
-// Рекорды упражнения до даты
+// Рекорды упражнения до даты (minW — для тренажёров с противовесом, где меньше = тяжелее)
 export async function recordsBefore(exerciseId, beforeDate) {
   const sets = await db.sets.where('exerciseId').equals(exerciseId)
     .and(s => s.date < beforeDate).toArray();
-  let maxW = 0, maxE = 0;
+  let maxW = 0, maxE = 0, minW = null;
   for (const s of sets) {
     if (s.weightKg > maxW) maxW = s.weightKg;
+    if (minW === null || s.weightKg < minW) minW = s.weightKg;
     const e = e1rm(s.weightKg, s.reps);
     if (e > maxE) maxE = e;
   }
-  return { maxW, maxE };
+  return { maxW, maxE, minW };
 }
 // Последние рабочие веса (уникальные, свежие сверху)
 export async function recentWeights(exerciseId, limit = 4) {

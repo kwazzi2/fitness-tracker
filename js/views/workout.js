@@ -124,6 +124,7 @@ async function blockEl(b, ex, main) {
   wrap.innerHTML = `
     <div class="ex-head">
       <span class="name">${esc(ex.name)}</span>
+      ${ex.counterweight ? '<span class="tag" title="Тренажёр с противовесом: чем меньше выбранный вес, тем тяжелее">противовес</span>' : ''}
       <span class="tag">${ex.muscleGroup}</span>
       <button class="icon-btn" data-a="menu" style="width:34px;height:34px">⋯</button>
     </div>
@@ -136,7 +137,7 @@ async function blockEl(b, ex, main) {
     <div class="composer card2" style="background:var(--card2);border-radius:14px;padding:10px;margin:10px 0 8px;border:1px solid var(--line-soft)">
       <div style="display:flex;gap:8px;align-items:flex-start">
         <div style="flex:1.2;min-width:0">
-          <div class="small muted" style="font-weight:700;margin-bottom:4px">Вес, кг</div>
+          <div class="small muted" style="font-weight:700;margin-bottom:4px">${ex.counterweight ? 'Противовес, кг <span style="font-weight:400">(меньше = тяжелее)</span>' : 'Вес, кг'}</div>
           ${stepperHTML('cw-' + b.exerciseId, c.weight ?? '', { step: ex.step || 5, unit: 'кг', dec: 1 })}
           ${chips.length ? `<div class="chip-row" style="margin-top:6px">${chips.map(w => `<button class="chip" data-w="${w}">${fmtNum(w)}</button>`).join('')}</div>` : ''}
         </div>
@@ -340,7 +341,9 @@ function renderSets(host, b, ex, rec) {
   b.sets.sort((a, x) => a.createdAt - x.createdAt || a.id - x.id);
   host.innerHTML = b.sets.map((s, i) => {
     const e = e1rm(s.weightKg, s.reps);
-    const isPR = (rec.maxW && s.weightKg > rec.maxW) || (rec.maxE && e > rec.maxE);
+    const isPR = ex.counterweight
+      ? (rec.minW != null && s.weightKg < rec.minW)
+      : ((rec.maxW && s.weightKg > rec.maxW) || (rec.maxE && e > rec.maxE));
     const st = s.machineSettings || {};
     const stTxt = [
       ...(ex.settingsLabels || []).map((l, j) => st[j] != null && st[j] !== '' ? `${l} ${st[j]}` : '').filter(Boolean),
@@ -350,7 +353,7 @@ function renderSets(host, b, ex, rec) {
       <span class="set-num">${i + 1}</span>
       ${stepperHTML('sw-' + s.id, s.weightKg, { step: ex.step || 5, unit: '', dec: 1, w: 'flex:1.2' })}
       ${stepperHTML('sr-' + s.id, s.reps, { step: 1, unit: '', dec: 0, w: 'flex:1' })}
-      <span class="set-e1rm"><b>${fmtNum(e)}</b>e1RM${isPR ? '<br><span class="pr-badge">PR</span>' : ''}</span>
+      <span class="set-e1rm">${ex.counterweight ? '<b class="muted">—</b>' : `<b>${fmtNum(e)}</b>e1RM`}${isPR ? '<br><span class="pr-badge">PR</span>' : ''}</span>
       <span class="set-actions">
         <button data-dup title="Дублировать">${icon('copy', 14)}</button>
         <button data-del title="Удалить">${icon('trash', 14)}</button>
@@ -390,13 +393,20 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
   const c = composer.get(b.exerciseId);
   pending.delete(b.exerciseId);
   const e = e1rm(weight, reps);
-  const isPR = (rec.maxW && weight > rec.maxW) || (rec.maxE && e > rec.maxE);
+  const isPR = ex.counterweight
+    ? (rec.minW != null && weight < rec.minW)
+    : ((rec.maxW && weight > rec.maxW) || (rec.maxE && e > rec.maxE));
   await addSet(b.exerciseId, { weightKg: weight, reps, machineSettings: { ...c.settings } });
   b.sets = await db.sets.where('workoutId').equals(workout.id)
     .and(s => s.exerciseId === b.exerciseId).toArray();
   vibrate(12);
   if (!silent) {
-    if (isPR) { toast(`Новый рекорд: ${fmtNum(weight)} кг × ${reps}`, 'ok'); vibrate([30, 40, 30]); }
+    if (isPR) {
+      toast(ex.counterweight
+        ? `Новый рекорд: противовес ${fmtNum(weight)} кг — легче!`
+        : `Новый рекорд: ${fmtNum(weight)} кг × ${reps}`, 'ok');
+      vibrate([30, 40, 30]);
+    }
     else toast('Подход сохранён', 'ok');
   }
   // таймер отдыха; отрисовку делают вызывающие (иначе гонка параллельных draw)
