@@ -1,6 +1,7 @@
 // ============ Дневник дня: вес, шаги, замеры, заметки ============
 import { db, dayLog } from '../db.js';
 import { el, $, $$, todayStr, addDaysStr, ruFull, fmtNum, stepperHTML, bindStepper, toast } from '../util.js';
+import { icon } from '../icons.js';
 
 let curDate = todayStr();
 
@@ -8,7 +9,7 @@ export async function render(main) {
   main.innerHTML = `
     <div class="date-nav">
       <button class="icon-btn" data-a="prev">‹</button>
-      <div class="date-label" data-a="pick">📅 <span id="dlabel"></span></div>
+      <div class="date-label" data-a="pick"><span id="dlabel"></span></div>
       <button class="icon-btn" data-a="next">›</button>
       <button class="icon-btn" data-a="today" title="Сегодня">●</button>
     </div>
@@ -61,7 +62,7 @@ async function draw(main) {
   $('#d-save', form).addEventListener('click', async () => {
     const notes = $('#d-notes', form).value;
     await db.dayLogs.put({ date: curDate, ...vals, notes });
-    toast('День сохранён ✓', 'ok');
+    toast('День сохранён', 'ok');
     drawHist(main);
   });
   await drawHist(main);
@@ -80,6 +81,6 @@ async function drawHist(main) {
         <td>${r.steps != null ? r.steps.toLocaleString('ru-RU') : '—'}</td>
         <td>${r.waist != null ? fmtNum(r.waist) : '—'}</td>
       </tr>`).join('')}
-    </table></div>` : '<div class="empty"><div class="big">📈</div>Записей пока нет</div>'}
+    </table></div>` : `<div class="empty">${icon('table', 24)}<div style="margin-top:8px">Записей пока нет</div></div>`}
   `;
 }

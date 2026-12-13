@@ -175,7 +175,7 @@ export async function buildWorkbook(from, to) {
       const isPR = s.__pr;
       const row = ws.addRow([
         ruFullDate(s.date), ex?.name || '?', ex?.muscleGroup || '',
-        s.__idx ?? '', f1(s.weightKg), s.reps, f1(s.weightKg * s.reps), f1(e1rm(s.weightKg, s.reps)), stTxt, isPR ? '🏆' : '',
+        s.__idx ?? '', f1(s.weightKg), s.reps, f1(s.weightKg * s.reps), f1(e1rm(s.weightKg, s.reps)), stTxt, isPR ? 'PR' : '',
       ]);
       row.getCell(5).numFmt = '0.0';
       row.getCell(7).numFmt = '0.0';

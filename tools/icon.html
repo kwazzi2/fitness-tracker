@@ -6,25 +6,20 @@
   html, body { margin: 0; padding: 0; background: transparent; }
   #icon {
     width: 100vw; height: 100vh;
-    background: linear-gradient(145deg, #5b8cff 0%, #7c5bff 55%, #0e1116 130%);
+    background: #17191c;
     display: flex; align-items: center; justify-content: center;
     position: relative;
   }
-  #icon::after {
-    content: '';
-    position: absolute; inset: 0;
-    background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.28), transparent 46%);
-  }
-  svg { position: relative; z-index: 2; width: 58%; height: 58%; }
-  /* маскируемая версия: контент в безопасной зоне 80% */
+  /* плита 25 кг — красная, в правом нижнем углу грифа */
+  svg { width: 58%; height: 58%; }
   body.maskable svg { width: 46%; height: 46%; }
 </style>
 </head>
 <body>
   <div id="icon">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#ededed" stroke-width="1.6" stroke-linecap="round">
       <path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>
-      <circle cx="12" cy="12" r="1" fill="#ffd166" stroke="none"/>
+      <circle cx="19.5" cy="16.5" r="1.6" fill="#e5484d" stroke="none"/>
     </svg>
   </div>
 </body>

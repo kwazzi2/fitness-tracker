@@ -2,22 +2,32 @@
 import { db, e1rm, MUSCLES } from '../db.js';
 import { el, $, $$, esc, toast, openSheet, fmtNum, round1, ruDate, addDaysStr, todayStr, weekDates } from '../util.js';
 import { registerCleanup } from '../app.js';
+import { icon } from '../icons.js';
 
 let mode = 'exercise'; // exercise | weight | steps
 let exerciseId = null;
 const charts = [];
 
 function chartBase() {
-  const grid = getComputedStyle(document.documentElement).getPropertyValue('--line-soft').trim();
-  const text = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const cs = getComputedStyle(document.documentElement);
+  const grid = cs.getPropertyValue('--line-soft').trim() || 'rgba(128,128,128,.12)';
+  const text = cs.getPropertyValue('--muted').trim();
+  const mono = '"JetBrains Mono", monospace';
   return {
     responsive: true, maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
-    plugins: { legend: { labels: { color: text, boxWidth: 14, boxHeight: 14 } } },
+    plugins: { legend: { labels: { color: text, boxWidth: 12, boxHeight: 3, font: { family: mono, size: 11 } } } },
     scales: {
-      x: { grid: { color: grid }, ticks: { color: text, maxRotation: 0, autoSkipPadding: 14 } },
-      y: { grid: { color: grid }, ticks: { color: text }, beginAtZero: false },
+      x: { grid: { color: grid }, ticks: { color: text, maxRotation: 0, autoSkipPadding: 16, font: { family: mono, size: 10 } } },
+      y: { grid: { color: grid }, ticks: { color: text, font: { family: mono, size: 10 } }, beginAtZero: false },
     },
+  };
+}
+function chartColors() {
+  const cs = getComputedStyle(document.documentElement);
+  return {
+    accent: cs.getPropertyValue('--accent').trim() || '#e5484d',
+    neutral: cs.getPropertyValue('--muted').trim() || '#85858b',
   };
 }
 function cleanup() { charts.forEach(c => { try { c.destroy(); } catch {} }); charts.length = 0; }
@@ -58,11 +68,11 @@ async function drawExercise(body, main) {
   }
   const ex = exerciseId ? await db.exercises.get(exerciseId) : null;
   body.innerHTML = `
-    <button class="btn ghost" id="p-pick" style="width:100%;margin-bottom:12px">${ex ? '🏋️ ' + esc(ex.name) : 'Выбрать упражнение'} · сменить ▾</button>
+    <button class="btn ghost" id="p-pick" style="width:100%;margin-bottom:12px">${ex ? esc(ex.name) : 'Выбрать упражнение'} · сменить</button>
     <div id="p-ex-body"></div>
   `;
   $('#p-pick', body).addEventListener('click', () => pickEx(main));
-  if (!ex) { $('#p-ex-body', body).innerHTML = '<div class="card empty"><div class="big">📈</div>Нет данных — запишите первую тренировку</div>'; return; }
+  if (!ex) { $('#p-ex-body', body).innerHTML = `<div class="card empty">${icon('dumbbell', 26)}<div style="margin-top:8px">Нет данных — запишите первую тренировку</div></div>`; return; }
 
   const sets = (await db.sets.where('exerciseId').equals(exerciseId).toArray())
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
@@ -79,7 +89,7 @@ async function drawExercise(body, main) {
   }
   const exBody = $('#p-ex-body', body);
   if (!sessions.length) {
-    exBody.innerHTML = '<div class="card empty"><div class="big">📈</div>По этому упражнению пока нет подходов</div>';
+    exBody.innerHTML = `<div class="card empty">${icon('dumbbell', 26)}<div style="margin-top:8px">По этому упражнению пока нет подходов</div></div>`;
     return;
   }
   const labels = sessions.map(x => ruDate(x.date));
@@ -114,13 +124,14 @@ async function drawExercise(body, main) {
       </table></div>
     </div>
   `;
+  const cc = chartColors();
   charts.push(new Chart($('#c-ex', exBody), {
     type: 'line',
     data: {
       labels,
       datasets: [
-        { label: 'Топ вес, кг', data: sessions.map(x => x.topW), borderColor: '#5b8cff', backgroundColor: 'rgba(91,140,255,.15)', fill: true, tension: .32, borderWidth: 2.5, pointRadius: 3 },
-        { label: 'e1RM', data: sessions.map(x => round1(x.bestE)), borderColor: '#3ddc84', borderDash: [6, 4], tension: .32, borderWidth: 2, pointRadius: 2 },
+        { label: 'Топ вес, кг', data: sessions.map(x => x.topW), borderColor: cc.accent, backgroundColor: 'rgba(229,72,77,.10)', fill: true, tension: .32, borderWidth: 2, pointRadius: 3 },
+        { label: 'e1RM', data: sessions.map(x => round1(x.bestE)), borderColor: cc.neutral, borderDash: [6, 4], tension: .32, borderWidth: 1.5, pointRadius: 2 },
       ],
     },
     options: cfg,
@@ -143,7 +154,7 @@ function pickEx(main) {
       .sort((a, b) => (cnt.get(b.id) || 0) - (cnt.get(a.id) || 0));
     host.querySelector('#pl').innerHTML = exs.map(e => `
       <button class="list-item" data-id="${e.id}" style="width:100%;text-align:left;cursor:pointer">
-        <div class="avatar-ico">🏋️</div>
+        <div class="avatar-ico">${icon('dumbbell')}</div>
         <div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${e.muscleGroup} · ${cnt.get(e.id)} подходов</div></div>
         <span class="muted">›</span>
       </button>`).join('') || '<div class="empty">Не найдено</div>';
@@ -172,7 +183,7 @@ async function drawWeight(body) {
       </div>
       <div class="chart-box tall"><canvas id="c-w"></canvas></div>
       <div class="small muted mt" style="text-align:center">Пунктир — скользящее среднее за 7 записей</div>`
-      : '<div class="empty"><div class="big">⚖️</div>Записывайте вес в «Дневнике дня» — график появится здесь</div>'}
+      : `<div class="empty">${icon('scale', 24)}<div style="margin-top:8px">Записывайте вес в «Дневнике дня» — график появится здесь</div></div>`}
   </div>`);
   body.appendChild(card);
   if (rows.length) {
@@ -186,13 +197,14 @@ async function drawWeight(body) {
     const cfg = chartBase();
     cfg.scales.y.min = Math.floor((min - 2) * 2) / 2;
     cfg.scales.y.max = Math.ceil((max + 2) * 2) / 2;
+    const cc = chartColors();
     charts.push(new Chart($('#c-w', card), {
       type: 'line',
       data: {
         labels: rows.map(r => ruDate(r.date)),
         datasets: [
-          { label: 'Вес, кг', data: rows.map(r => r.bodyWeight), borderColor: '#5b8cff', backgroundColor: 'rgba(91,140,255,.15)', fill: true, tension: .3, borderWidth: 2.5, pointRadius: 3 },
-          { label: 'Среднее 7', data: ma, borderColor: '#3ddc84', borderDash: [6, 4], tension: .3, borderWidth: 2, pointRadius: 0 },
+          { label: 'Вес, кг', data: rows.map(r => r.bodyWeight), borderColor: cc.accent, backgroundColor: 'rgba(229,72,77,.10)', fill: true, tension: .3, borderWidth: 2, pointRadius: 3 },
+          { label: 'Среднее 7', data: ma, borderColor: cc.neutral, borderDash: [6, 4], tension: .3, borderWidth: 1.5, pointRadius: 0 },
         ],
       },
       options: cfg,
@@ -231,7 +243,7 @@ async function drawSteps(body) {
     type: 'bar',
     data: {
       labels: weeks.map(w => w.label),
-      datasets: [{ label: 'Шаги/день (среднее за неделю)', data: weeks.map(w => w.avg), backgroundColor: '#48dbfbcc', borderRadius: 7, maxBarThickness: 34 }],
+      datasets: [{ label: 'Шаги в день (среднее за неделю)', data: weeks.map(w => w.avg), backgroundColor: '#85858bcc', hoverBackgroundColor: chartColors().accent, borderRadius: 4, maxBarThickness: 32 }],
     },
     options: cfg,
   }));

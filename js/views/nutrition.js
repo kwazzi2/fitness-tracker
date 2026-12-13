@@ -1,6 +1,7 @@
 // ============ Питание: записи по дням, каталог на 100 г, избранное, копирование дня ============
 import { db, goalFor, foodTotals, MEALS } from '../db.js';
 import { el, $, $$, esc, toast, openSheet, confirmDialog, todayStr, addDaysStr, ruFull, ruDate, fmtNum, fmtInt, ringSVG, stepperHTML, bindStepper, round1 } from '../util.js';
+import { icon } from '../icons.js';
 
 let curDate = todayStr();
 
@@ -8,7 +9,7 @@ export async function render(main) {
   main.innerHTML = `
     <div class="date-nav">
       <button class="icon-btn" data-a="prev">‹</button>
-      <div class="date-label" data-a="pick">🍽 <span id="dlabel"></span></div>
+      <div class="date-label" data-a="pick"><span id="dlabel"></span></div>
       <button class="icon-btn" data-a="next">›</button>
       <button class="icon-btn" data-a="today" title="Сегодня">●</button>
     </div>
@@ -44,17 +45,17 @@ async function draw(main) {
       <div class="ring-wrap">
         ${ringSVG(kcalPct, 100, 10)}
         <div style="flex:1">
-          <div style="display:flex;align-items:baseline;gap:6px"><span class="big-num">${fmtInt(tot.kcal)}</span><span class="muted small">/ ${fmtInt(goal.kcal)} ккал</span></div>
+          <div style="display:flex;align-items:baseline;gap:8px"><span class="big-num">${fmtInt(tot.kcal)}</span><span class="muted small">/ ${fmtInt(goal.kcal)} ккал</span></div>
           ${[['Белки', tot.protein, goal.protein, 'var(--protein)'], ['Жиры', tot.fat, goal.fat, 'var(--fat)'], ['Углеводы', tot.carbs, goal.carbs, 'var(--carbs)']].map(([n, v, g, c]) => `
-            <div class="mbar"><div class="mbar-top"><span>${n} <b class="num">${fmtNum(v)}</b> <span>/ ${fmtNum(g)} г</span></span><span>${g ? Math.round(v / g * 100) : 0}%</span></div>
-            <div class="track"><i style="width:${Math.min(100, g ? v / g * 100 : 0)}%;background:${c}" class="${v > g ? 'over' : ''}"></i></div></div>`).join('')}
+            <div class="mbar"><div class="mbar-top"><span><span class="plate-dot" style="background:${c}"></span>${n} <b>${fmtNum(v)}</b> / ${fmtNum(g)} г</span><span class="mono">${g ? Math.round(v / g * 100) : 0}%</span></div>
+            <div class="track"><i style="transform:scaleX(${Math.min(1, g ? v / g : 0)});background:${c}" class="${v > g ? 'over' : ''}"></i></div></div>`).join('')}
         </div>
       </div>
     </div>
 
     <div class="btn-row" style="margin-bottom:12px">
-      <button class="btn primary" data-a="add">+ Добавить еду</button>
-      <button class="btn ghost" data-a="copy-y">⧉ Копировать вчера</button>
+      <button class="btn primary" data-a="add">${icon('plus', 16)} Добавить еду</button>
+      <button class="btn ghost" data-a="copy-y">${icon('copy', 16)} Копировать вчера</button>
     </div>
 
     ${MEALS.map(meal => {
@@ -69,7 +70,7 @@ async function draw(main) {
               <div class="f-sub">${e.grams ? fmtNum(e.grams, 0) + ' г · ' : ''}Б ${fmtNum(e.protein)} · Ж ${fmtNum(e.fat)} · У ${fmtNum(e.carbs)}</div>
             </div>
             <div class="f-kcal">${fmtInt(e.kcal)}</div>
-            <button class="icon-btn" data-del="${e.id}" style="width:32px;height:32px">🗑</button>
+            <button class="icon-btn" data-del="${e.id}" style="width:32px;height:32px">${icon('trash', 15)}</button>
           </div>`).join('') || `<div class="small muted" style="padding:2px 4px 10px">—</div>`}
       `;
     }).join('')}
@@ -92,7 +93,7 @@ async function draw(main) {
       const ys = await db.foodEntries.where('date').equals(y).toArray();
       if (!ys.length) { toast('Вчера записей нет', 'warn'); return; }
       for (const e2 of ys) await db.foodEntries.add({ ...e2, id: undefined, date: curDate, createdAt: Date.now() + Math.random() });
-      toast(`Скопировано позиций: ${ys.length} ✓`, 'ok');
+      toast(`Скопировано позиций: ${ys.length}`, 'ok');
       draw(main);
     }
   }, { once: true });
@@ -103,10 +104,10 @@ function addSheet(main) {
   const host = el(`<div>
     <div class="chip-row" style="margin-bottom:10px"></div>
     <div id="fav"></div>
-    <input type="text" id="pq" placeholder="Поиск по каталогу продуктов…" style="width:100%;margin-bottom:10px">
+    <input type="text" id="pq" placeholder="Поиск по каталогу" style="width:100%;margin-bottom:12px">
     <div id="pl"></div>
     <div class="divider"></div>
-    <button class="btn ghost" id="manual" style="width:100%">✍️ Ввести вручную (готовые КБЖУ)</button>
+    <button class="btn ghost" id="manual" style="width:100%">${icon('pencil', 16)} Ввести вручную (готовые КБЖУ)</button>
   </div>`);
   const sheet = openSheet('Добавить еду · ' + ruFull(curDate), host);
 
@@ -117,8 +118,8 @@ function addSheet(main) {
 
   db.foodProducts.where('isFavorite').equals(1).toArray().then(favs => {
     host.querySelector('#fav').innerHTML = favs.length
-      ? `<div class="small muted" style="font-weight:700;margin:4px 0 8px">ИЗБРАННОЕ — быстрое добавление в «${curMealName()}»</div>` +
-        `<div class="chip-row" id="favchips">${favs.map(f => `<button class="chip" data-fav="${f.id}">＋ ${esc(f.name)}${f.portionG ? ` (${f.portionG} г)` : ''}</button>`).join('')}</div>`
+      ? `<div class="small muted" style="margin:4px 0 8px">Избранное — быстрое добавление</div>` +
+        `<div class="chip-row" id="favchips">${favs.map(f => `<button class="chip" data-fav="${f.id}">${esc(f.name)}${f.portionG ? ` · ${f.portionG} г` : ''}</button>`).join('')}</div>`
       : '';
   });
 
@@ -139,14 +140,14 @@ function addSheet(main) {
       .filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0) || a.name.localeCompare(b.name, 'ru'));
     host.querySelector('#pl').innerHTML = `
-      <div class="small muted" style="font-weight:700;margin:6px 0">КАТАЛОГ (на 100 г) · всего ${prods.length}</div>
+      <div class="small muted" style="margin:8px 0">Каталог · на 100 г · ${prods.length}</div>
       ${prods.map(p => `<button class="list-item" data-p="${p.id}" style="width:100%;text-align:left;cursor:pointer">
-          <div class="avatar-ico">${p.isFavorite ? '⭐' : '🥗'}</div>
+          <div class="avatar-ico">${icon(p.isFavorite ? 'star' : 'food')}</div>
           <div class="grow"><div class="title">${esc(p.name)}</div>
-            <div class="sub">${fmtInt(p.kcal100)} ккал · Б ${fmtNum(p.p100)} Ж ${fmtNum(p.f100)} У ${fmtNum(p.c100)}</div></div>
+            <div class="sub mono">${fmtInt(p.kcal100)} ккал · Б ${fmtNum(p.p100)} Ж ${fmtNum(p.f100)} У ${fmtNum(p.c100)}</div></div>
           <span class="muted">›</span>
         </button>`).join('') || '<div class="empty">Ничего не найдено</div>'}
-      <button class="btn ghost sm" id="new-prod" style="width:100%;margin-top:6px">+ Новый продукт в каталог</button>`;
+      <button class="btn ghost sm" id="new-prod" style="width:100%;margin-top:8px">${icon('plus', 15)} Новый продукт</button>`;
   };
   drawList('');
   host.querySelector('#pq').addEventListener('input', e => drawList(e.target.value.trim()));
@@ -201,7 +202,7 @@ async function addEntry(data) {
   const mealSel = document.querySelector('.sheet select#meal');
   const meal = mealSel?.value || 'lunch';
   await db.foodEntries.add({ date: curDate, meal, createdAt: Date.now() + Math.random(), ...data });
-  toast('Добавлено ✓', 'ok');
+  toast('Добавлено', 'ok');
 }
 
 // ручной ввод готовых КБЖУ
@@ -250,7 +251,7 @@ function productSheet(main, product, onChange) {
     <div class="field-row">
       <div class="field"><label>Порция по умолчанию, г</label><input type="number" id="p-portion" value="${p.portionG || ''}" placeholder="напр. 180"></div>
       <div class="field" style="justify-content:flex-end">
-        <label>⭐ Избранное</label>
+        <label>Избранное</label>
         <label style="display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer">
           <input type="checkbox" id="p-fav" ${p.isFavorite ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> быстрая кнопка
         </label>
@@ -274,7 +275,7 @@ function productSheet(main, product, onChange) {
     };
     if (product) await db.foodProducts.update(product.id, val);
     else await db.foodProducts.add(val);
-    toast('Каталог обновлён ✓', 'ok');
+    toast('Каталог обновлён', 'ok');
     sheet.close();
     onChange?.();
   });
@@ -320,7 +321,7 @@ async function editEntry(id, main) {
       meal: host.querySelector('#e-meal').value, grams,
       kcal, protein: p, fat: f, carbs: c,
     });
-    toast('Сохранено ✓', 'ok');
+    toast('Сохранено', 'ok');
     sheet.close();
     draw(main);
   });

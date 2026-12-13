@@ -2,6 +2,7 @@
 import { db, exportDump, importDump } from '../db.js';
 import { el, $, $$, toast, confirmDialog, downloadBlob, todayStr, addDaysStr, ruDate } from '../util.js';
 import { buildAndDownload } from '../excel.js';
+import { icon } from '../icons.js';
 
 let preset = '30';
 
@@ -9,7 +10,7 @@ export async function render(main) {
   const today = todayStr();
   main.innerHTML = `
     <div class="card">
-      <div class="card-title"><h3>📊 Excel-отчёт</h3></div>
+      <div class="card-title"><h3>Excel-отчёт</h3></div>
       <div class="chip-row" style="margin-bottom:12px">
         ${[['7', 'Неделя'], ['30', 'Месяц'], ['90', '3 месяца'], ['365', 'Год'], ['all', 'Всё время'], ['custom', 'Свой период']].map(([v, l]) =>
           `<button class="chip ${preset === v ? 'active' : ''}" data-p="${v}">${l}</button>`).join('')}
@@ -19,16 +20,16 @@ export async function render(main) {
         <div class="field"><label>По дату</label><input type="date" id="x-to" value="${today}"></div>
       </div>
       <div class="hint" id="x-preview" style="margin-bottom:12px"></div>
-      <button class="btn primary lg" id="x-go" style="width:100%">⬇️ Скачать Excel</button>
+      <button class="btn primary lg" id="x-go" style="width:100%">${icon('download', 16)} Скачать Excel</button>
       <div class="hint mt">6 листов: Сводка (дни vs цели), Тренировки (по подходам, с PR), Прогресс упражнений, Питание, Замеры и вес, Справочники. Подходит для анализа врачом.</div>
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>💾 Бэкап данных</h3></div>
+      <div class="card-title"><h3>Бэкап данных</h3></div>
       <div class="hint" style="margin-bottom:10px">Полная копия всех данных (тренировки, еда, вес, каталоги, настройки) в одном JSON-файле. Данные живут только в этом браузере — делайте бэкап раз в неделю–две.</div>
       <div class="btn-row">
-        <button class="btn" id="b-out">⬇️ Скачать бэкап</button>
-        <button class="btn ghost" id="b-in">⬆️ Восстановить из файла</button>
+        <button class="btn" id="b-out">${icon('download', 15)} Скачать бэкап</button>
+        <button class="btn ghost" id="b-in">${icon('upload', 15)} Восстановить из файла</button>
       </div>
       <input type="file" id="b-file" accept=".json,application/json" style="display:none">
     </div>
@@ -69,15 +70,15 @@ export async function render(main) {
         const [f, t] = range();
         const { blob, name } = await buildAndDownload(f, t);
         downloadBlob(blob, name);
-        toast('Excel готов ✓', 'ok');
+        toast('Excel готов', 'ok');
       } catch (err) { console.error(err); toast('Ошибка выгрузки: ' + err.message, 'warn'); }
-      btn.disabled = false; btn.textContent = '⬇️ Скачать Excel';
+      btn.disabled = false; btn.innerHTML = `${icon('download', 16)} Скачать Excel`;
     }
     if (e.target.closest('#b-out')) {
       const dump = await exportDump();
       const name = `fitness-backup_${todayStr()}.json`;
       downloadBlob(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }), name);
-      toast('Бэкап скачан ✓', 'ok');
+      toast('Бэкап скачан', 'ok');
     }
     if (e.target.closest('#b-in')) $('#b-file', main).click();
   }, { once: true });
@@ -91,7 +92,7 @@ export async function render(main) {
       const nSets = dump.sets?.length || 0, nFood = dump.foodEntries?.length || 0, nDays = dump.dayLogs?.length || 0;
       if (!(await confirmDialog(`Восстановить бэкап от ${new Date(dump.meta?.exportedAt || Date.now()).toLocaleString('ru-RU')}? (${nSets} подходов, ${nFood} записей еды, ${nDays} дней)\nТЕКУЩИЕ ДАННЫЕ БУДУТ ЗАМЕНЕНЫ.`, 'Заменить'))) return;
       await importDump(dump);
-      toast('Данные восстановлены ✓', 'ok');
+      toast('Данные восстановлены', 'ok');
       setTimeout(() => location.reload(), 800);
     } catch (err) {
       console.error(err);

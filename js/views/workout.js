@@ -2,6 +2,7 @@
 import { db, getSettings, getOrCreateWorkout, workoutByDate, lastSession, recordsBefore, recentWeights, e1rm, MUSCLES } from '../db.js';
 import { el, $, $$, todayStr, addDaysStr, ruFull, ruDate, fmtNum, round1, esc, toast, openSheet, confirmDialog, stepperHTML, bindStepper, vibrate } from '../util.js';
 import { restTimer } from '../app.js';
+import { icon } from '../icons.js';
 
 let curDate = todayStr();
 let workout = null;
@@ -15,13 +16,13 @@ export async function render(main, hash) {
   main.innerHTML = `
     <div class="date-nav">
       <button class="icon-btn" data-a="prev">‹</button>
-      <div class="date-label" data-a="pick">🏋️ <span id="dlabel"></span></div>
+      <div class="date-label" data-a="pick"><span id="dlabel"></span></div>
       <button class="icon-btn" data-a="next">›</button>
       <button class="icon-btn" data-a="today" title="Сегодня">●</button>
-      <a class="icon-btn" href="#/workouts" title="История" style="text-decoration:none">📖</a>
+      <a class="icon-btn" href="#/workouts" title="История" style="text-decoration:none">${icon('book', 18)}</a>
     </div>
     <div id="blocks"></div>
-    <button class="btn primary lg" id="add-ex" style="width:100%;margin-top:4px">+ Упражнение</button>
+    <button class="btn primary lg" id="add-ex" style="width:100%;margin-top:4px">${icon('plus', 16)} Упражнение</button>
     <div class="card" id="w-notes-card">
       <details class="accordion" style="margin:0">
         <summary>Заметки о тренировке</summary>
@@ -46,7 +47,7 @@ export async function render(main, hash) {
   $('#w-notes-save', main).addEventListener('click', async () => {
     if (!workout) workout = await getOrCreateWorkout(curDate);
     await db.workouts.update(workout.id, { notes: $('#w-notes', main).value });
-    toast('Заметка сохранена ✓', 'ok');
+    toast('Заметка сохранена', 'ok');
   });
   await draw(main);
 }
@@ -77,8 +78,8 @@ async function draw(main) {
   const host = $('#blocks', main);
   host.innerHTML = '';
   if (!blocks.length) {
-    host.appendChild(el(`<div class="card empty"><div class="big">🏋️</div>
-      ${curDate === todayStr() ? 'Тренировка ещё не начата.<br>Добавьте первое упражнение!' : 'На эту дату тренировки нет.<br>Можно записать задним числом.'}
+    host.appendChild(el(`<div class="card empty">${icon('dumbbell', 26)}<div style="margin-top:8px">
+      ${curDate === todayStr() ? 'Тренировка ещё не начата.<br>Добавьте первое упражнение' : 'На эту дату тренировки нет.<br>Можно записать задним числом'}
     </div>`));
   }
   let totalVol = 0, totalSets = sets.length;
@@ -92,9 +93,9 @@ async function draw(main) {
         <div class="stat"><div class="s-val">${totalSets}</div><div class="s-name">подходов</div></div>
         <div class="stat"><div class="s-val">${fmtNum(Math.round(totalVol), 0)}</div><div class="s-name">объём, кг</div></div>
       </div>
-      <button class="btn ok mt" id="finish" style="width:100%">✓ Завершить тренировку</button>
+      <button class="btn ok mt" id="finish" style="width:100%">Завершить тренировку</button>
     </div>`));
-    $('#finish', host).addEventListener('click', () => { toast('Тренировка записена ✓', 'ok'); location.hash = '#/today'; });
+    $('#finish', host).addEventListener('click', () => { toast('Тренировка записана', 'ok'); location.hash = '#/today'; });
   }
 }
 
@@ -146,7 +147,7 @@ async function blockEl(b, ex, main) {
       </div>
       ${ex.twist ? `
       <details class="accordion" style="margin-top:8px">
-        <summary>⚙️ Хелпер стека Cybex (плита + Twist)</summary>
+        <summary>Хелпер стека Cybex (плита + Twist)</summary>
         <div style="margin-top:8px">
           <div class="small muted" style="font-weight:700;margin-bottom:4px">Плита стека, кг</div>
           ${stepperHTML('cst-' + b.exerciseId, c.stack ?? '', { step: ex.step || 5, unit: 'кг', dec: 0 })}
@@ -159,11 +160,11 @@ async function blockEl(b, ex, main) {
         </div>
       </details>` : ''}
       <div class="btn-row mt" style="gap:8px">
-        <button class="btn primary lg" data-a="save-set" style="flex:2">✓ Сохранить подход</button>
+        <button class="btn primary lg" data-a="save-set" style="flex:2">Сохранить подход</button>
       </div>
       <button class="btn ghost sm mt" data-a="same" style="width:100%">+ Подход как предыдущий</button>
       <details class="accordion" style="margin-top:8px">
-        <summary>Схема: N×M @ вес</summary>
+        <summary>Схема N×M @ вес</summary>
         <div class="field-row" style="margin-top:8px">
           <div class="field"><label>Подходов</label><input type="number" id="sch-n-${b.exerciseId}" value="3" min="1" max="20"></div>
           <div class="field"><label>Повторов</label><input type="number" id="sch-m-${b.exerciseId}" value="12" min="1" max="100"></div>
@@ -235,12 +236,12 @@ async function blockEl(b, ex, main) {
       const w = +$(`#sch-w-${b.exerciseId}`, wrap).value;
       if (!w) { toast('Укажите вес схемы', 'warn'); return; }
       for (let i = 0; i < n; i++) await saveSet(b, ex, w, mm, rec, true);
-      toast(`Добавлено ${n}×${mm} @ ${fmtNum(w)} кг ✓`, 'ok');
+      toast(`Добавлено ${n}×${mm} @ ${fmtNum(w)} кг`, 'ok');
       draw(main);
     }
     if (a === 'repeat' && last) {
       for (const ls of last.sets) await saveSet(b, ex, ls.weightKg, ls.reps, rec, true);
-      toast('Схема прошлой тренировки повторена ✓', 'ok');
+      toast('Схема прошлой тренировки повторена', 'ok');
       draw(main);
     }
     if (a === 'menu') blockMenu(b, ex, main);
@@ -286,7 +287,7 @@ function updateTwist(wrap, ex, c, twistMap) {
   }
 }
 function twistInfoHTML(ex) {
-  return `<div class="ex-last" style="font-size:11.5px">🔧 Twist Select — ручка 0/5/10/15 на стеке Cybex добавляет ≈2,3/4,5/6,8 кг сверх плиты</div>`;
+  return `<div class="ex-last" style="font-size:11.5px">Twist Select: ручка 0/5/10/15 добавляет ≈2,3/4,5/6,8 кг сверх плиты стека</div>`;
 }
 function settingsTxt(ex, st) {
   const parts = [];
@@ -297,7 +298,7 @@ function settingsTxt(ex, st) {
 function settingsHTML(ex, c) {
   const labels = ex.settingsLabels || [];
   if (!labels.length && !ex.twist) return '';
-  return `<details class="accordion"><summary>⚙️ Настройки тренажёра <span data-set-label>${settingsTxt(ex, c.settings) ? '· ' + esc(settingsTxt(ex, c.settings)) : ''}</span></summary>
+  return `<details class="accordion"><summary>Настройки тренажёра <span data-set-label>${settingsTxt(ex, c.settings) ? '· ' + esc(settingsTxt(ex, c.settings)) : ''}</span></summary>
     <div class="field-row" style="margin-top:8px">
       ${labels.map((l, i) => `<div class="field"><label>${esc(l)}</label><input type="number" data-set="${i}" value="${c.settings?.[i] ?? ''}" placeholder="—"></div>`).join('')}
     </div>
@@ -322,10 +323,10 @@ function renderSets(host, b, ex, rec) {
       <span class="set-num">${i + 1}</span>
       ${stepperHTML('sw-' + s.id, s.weightKg, { step: ex.step || 5, unit: '', dec: 1, w: 'flex:1.2' })}
       ${stepperHTML('sr-' + s.id, s.reps, { step: 1, unit: '', dec: 0, w: 'flex:1' })}
-      <span class="set-e1rm"><b>${fmtNum(e)}</b>e1RM${isPR ? '<br><span class="pr-badge">🏆 PR</span>' : ''}</span>
+      <span class="set-e1rm"><b>${fmtNum(e)}</b>e1RM${isPR ? '<br><span class="pr-badge">PR</span>' : ''}</span>
       <span class="set-actions">
-        <button data-dup title="Дублировать">⧉</button>
-        <button data-del title="Удалить">🗑</button>
+        <button data-dup title="Дублировать">${icon('copy', 14)}</button>
+        <button data-del title="Удалить">${icon('trash', 14)}</button>
       </span>
       ${stTxt ? `<span class="small muted" style="display:none">${stTxt}</span>` : ''}
     </div>`;
@@ -368,8 +369,8 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
     .and(s => s.exerciseId === b.exerciseId).toArray();
   vibrate(12);
   if (!silent) {
-    if (isPR) { toast(`🏆 Новый рекорд: ${fmtNum(weight)} кг × ${reps}!`, 'ok'); vibrate([30, 40, 30]); }
-    else toast('Подход сохранён ✓', 'ok');
+    if (isPR) { toast(`Новый рекорд: ${fmtNum(weight)} кг × ${reps}`, 'ok'); vibrate([30, 40, 30]); }
+    else toast('Подход сохранён', 'ok');
   }
   // перерисовать блок
   const s = await getSettings();
@@ -380,8 +381,8 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
 
 function blockMenu(b, ex, main) {
   const sheet = openSheet(ex.name, `
-    <button class="btn ghost" id="bm-edit" style="width:100%;margin-bottom:8px">✏️ Изменить упражнение</button>
-    <button class="btn danger" id="bm-del" style="width:100%">🗑 Убрать из тренировки</button>
+    <button class="btn ghost" id="bm-edit" style="width:100%;margin-bottom:8px">${icon('pencil', 15)} Изменить упражнение</button>
+    <button class="btn danger" id="bm-del" style="width:100%">Убрать из тренировки</button>
   `);
   sheet.sheet.querySelector('#bm-edit').addEventListener('click', () => { sheet.close(); location.hash = '#/more/exercises?edit=' + ex.id; });
   sheet.sheet.querySelector('#bm-del').addEventListener('click', async () => {
@@ -407,7 +408,7 @@ async function pickExercise(main) {
     .sort((a, b) => (a.sortOrder || 999) - (b.sortOrder || 999));
   const recentIds = [...new Set((await db.sets.orderBy('date').reverse().limit(400).toArray()).map(s => s.exerciseId))].slice(0, 5);
   const host = el(`<div>
-    <input type="text" id="ex-q" placeholder="Поиск упражнения…" style="width:100%;margin-bottom:10px">
+    <input type="text" id="ex-q" placeholder="Поиск упражнения" style="width:100%;margin-bottom:10px">
     <div class="chip-row" id="ex-groups" style="margin-bottom:10px">
       <button class="chip active" data-g="">Все</button>
       ${MUSCLES.map(m => `<button class="chip" data-g="${m}">${m}</button>`).join('')}
@@ -425,13 +426,13 @@ async function pickExercise(main) {
     const recent = filtered.filter(e => recentIds.includes(e.id));
     const others = filtered.filter(e => !recentIds.includes(e.id));
     const item = e => `<button class="list-item" data-add="${e.id}" style="width:100%;text-align:left;cursor:pointer">
-        <div class="avatar-ico">${e.twist ? '🔧' : e.equipment === 'Гантели' ? '💪' : '🏋️'}</div>
+        <div class="avatar-ico">${icon('dumbbell')}${e.twist ? '<span class="plate-flag"></span>' : ''}</div>
         <div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${e.muscleGroup} · ${e.equipment}</div></div>
         <span class="muted">+</span>
       </button>`;
     list.innerHTML =
-      (recent.length ? `<div class="small muted" style="font-weight:700;margin:6px 0">НЕДАВНИЕ</div>` + recent.map(item).join('') : '') +
-      (others.length ? `<div class="small muted" style="font-weight:700;margin:10px 0 6px">ВСЕ</div>` + others.map(item).join('') : '') ||
+      (recent.length ? `<div class="small muted" style="margin:6px 0">Недавние</div>` + recent.map(item).join('') : '') +
+      (others.length ? `<div class="small muted" style="margin:10px 0 6px">Все</div>` + others.map(item).join('') : '') ||
       '<div class="empty">Не найдено. Добавьте новое в разделе «Ещё → Упражнения».</div>';
   };
   drawList();
@@ -466,7 +467,7 @@ async function pickExercise(main) {
       }
       for (const ls of last.sets) await addSet(+add, ls);
       pending.delete(+add);
-      toast(`«${ex.name}» добавлено со схемой прошлой тренировки ✓`, 'ok');
+      toast(`«${ex.name}» добавлено со схемой прошлой тренировки`, 'ok');
     } else {
       pending.add(+add);
       toast(`«${ex.name}» добавлено`);

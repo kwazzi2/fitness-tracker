@@ -2,29 +2,30 @@
 import { getSettings, saveSettings } from '../db.js';
 import { $, $$, toast, el } from '../util.js';
 import { canInstall, promptInstall } from '../app.js';
+import { icon } from '../icons.js';
 
 export async function render(main) {
   const s = await getSettings();
   main.innerHTML = `
     <div class="card">
-      <div class="card-title"><h3>🛡 Хранилище данных</h3><span class="val" id="st-mode"></span></div>
+      <div class="card-title"><h3>Хранилище данных</h3><span class="val" id="st-mode"></span></div>
       <div class="hint" style="margin-bottom:10px" id="st-hint"></div>
       <button class="btn ghost" id="st-persist" style="width:100%;display:none">Запросить защиту от автоочистки</button>
     </div>
     <div class="card" id="install-card" style="display:none">
-      <div class="card-title"><h3>📲 Установка</h3></div>
+      <div class="card-title"><h3>Установка</h3></div>
       <div class="hint" style="margin-bottom:10px">Установите приложение на главный экран — оно будет работать офлайн, как обычное.</div>
       <button class="btn primary lg" id="install-btn" style="width:100%">Установить приложение</button>
     </div>
     <div class="card">
-      <div class="card-title"><h3>🎨 Тема</h3></div>
+      <div class="card-title"><h3>Тема</h3></div>
       <div class="seg" id="theme-seg">
         ${['dark', 'light', 'system'].map(t => `<button data-t="${t}" class="${s.theme === t ? 'active' : ''}">${t === 'dark' ? 'Тёмная' : t === 'light' ? 'Светлая' : 'Как в системе'}</button>`).join('')}
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>⏱ Таймер отдыха</h3></div>
+      <div class="card-title"><h3>Таймер отдыха</h3></div>
       <div class="field-row">
         <div class="field"><label>Длительность, сек</label>
           <select id="rest-sec">${[45, 60, 90, 120, 180].map(v => `<option value="${v}" ${s.restSec === v ? 'selected' : ''}>${v} с</option>`).join('')}</select>
@@ -39,7 +40,7 @@ export async function render(main) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>🔧 Twist Select (Cybex)</h3></div>
+      <div class="card-title"><h3>Twist Select (Cybex)</h3></div>
       <div class="hint" style="margin-bottom:10px">${s.twistInfo}</div>
       <div class="field-row">
         ${[0, 5, 10, 15].map(p => `<div class="field"><label>Позиция ${p} → кг</label>
@@ -49,7 +50,7 @@ export async function render(main) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>📅 Начало недели</h3></div>
+      <div class="card-title"><h3>Начало недели</h3></div>
       <div class="seg" id="week-seg">
         <button data-w="1" class="${s.weekStart === 1 ? 'active' : ''}">Понедельник</button>
         <button data-w="0" class="${s.weekStart === 0 ? 'active' : ''}">Воскресенье</button>
@@ -57,7 +58,7 @@ export async function render(main) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>ℹ️ О приложении</h3></div>
+      <div class="card-title"><h3>О приложении</h3></div>
       <div class="hint">Фитнес-дневник · PWA · все данные хранятся локально в вашем браузере/телефоне и никуда не отправляются.<br><br>
       Не забывайте делать бэкап (Ещё → Экспорт и бэкап) — при удалении данных сайта браузером история пропадает.<br><br>
       e1RM считается по формуле Эпли: вес × (1 + повторы / 30).</div>
@@ -68,7 +69,7 @@ export async function render(main) {
     $('#install-card', main).style.display = '';
     $('#install-btn', main).addEventListener('click', async () => {
       const ok = await promptInstall();
-      if (ok) { toast('Установлено ✓', 'ok'); $('#install-card', main).style.display = 'none'; }
+      if (ok) { toast('Установлено', 'ok'); $('#install-card', main).style.display = 'none'; }
     });
   }
 
@@ -78,7 +79,7 @@ export async function render(main) {
     const mode = $('#st-mode', main), hint = $('#st-hint', main), btn = $('#st-persist', main);
     if (persisted === null) { mode.textContent = '—'; hint.textContent = 'Браузер не поддерживает управление хранилищем.'; return; }
     if (persisted) {
-      mode.textContent = 'защищено ✓';
+      mode.textContent = 'защищено';
       mode.style.color = 'var(--ok)';
       hint.textContent = 'Данные помечены как постоянные: браузер не удалит их при нехватке места. Всё равно не удаляйте иконку приложения и не чистите «данные сайтов» — от этого защита не спасает.';
       btn.style.display = 'none';
@@ -91,7 +92,7 @@ export async function render(main) {
   drawStorage();
   $('#st-persist', main)?.addEventListener('click', async () => {
     const ok = navigator.storage?.persist ? await navigator.storage.persist() : false;
-    if (ok) toast('Хранилище защищено ✓', 'ok'); else toast('Браузер пока не дал защиту — она выдаётся автоматически после регулярного использования приложения', 'warn');
+    if (ok) toast('Хранилище защищено', 'ok'); else toast('Браузер пока не дал защиту — она выдаётся автоматически после регулярного использования приложения', 'warn');
     drawStorage();
   });
 
@@ -102,13 +103,13 @@ export async function render(main) {
       ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : b.dataset.t;
     $$('#theme-seg button', main).forEach(x => x.classList.toggle('active', x === b));
   });
-  $('#rest-sec', main).addEventListener('change', async e => { await saveSettings({ restSec: +e.target.value }); toast('Сохранено ✓', 'ok'); });
+  $('#rest-sec', main).addEventListener('change', async e => { await saveSettings({ restSec: +e.target.value }); toast('Сохранено', 'ok'); });
   $('#rest-auto', main).addEventListener('change', async e => { await saveSettings({ restAuto: e.target.checked }); });
   $$('[data-twist]', main).forEach(inp => inp.addEventListener('change', async () => {
     const map = { ...(await getSettings()).twistMap };
     map[inp.dataset.twist] = +inp.value || 0;
     await saveSettings({ twistMap: map });
-    toast('Карта Twist обновлена ✓', 'ok');
+    toast('Карта Twist обновлена', 'ok');
   }));
   $('#week-seg', main).addEventListener('click', async e => {
     const b = e.target.closest('[data-w]'); if (!b) return;

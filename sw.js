@@ -1,15 +1,20 @@
 // Service Worker: офлайн-кэш приложения. Версия меняется при каждом релизе.
-const CACHE = 'fitness-v3';
+const CACHE = 'fitness-v4';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
-  './js/app.js', './js/db.js', './js/util.js', './js/excel.js',
+  './js/app.js', './js/db.js', './js/util.js', './js/excel.js', './js/icons.js',
   './js/views/dashboard.js', './js/views/nutrition.js', './js/views/workout.js',
   './js/views/workouts-list.js', './js/views/progress.js', './js/views/daylog.js',
   './js/views/goals.js', './js/views/exercises.js', './js/views/export.js', './js/views/settings.js',
   './vendor/dexie.min.js', './vendor/chart.umd.js', './vendor/exceljs.min.js',
+  './fonts/golos-400-la.woff2', './fonts/golos-400-cy.woff2',
+  './fonts/golos-500-la.woff2', './fonts/golos-500-cy.woff2',
+  './fonts/golos-600-la.woff2', './fonts/golos-600-cy.woff2',
+  './fonts/jbmono-400-la.woff2', './fonts/jbmono-400-cy.woff2',
+  './fonts/jbmono-500-la.woff2', './fonts/jbmono-500-cy.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 

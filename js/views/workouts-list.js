@@ -1,6 +1,7 @@
 // ============ История тренировок ============
 import { db, e1rm } from '../db.js';
 import { el, $, $$, ruFull, fmtNum, confirmDialog, toast } from '../util.js';
+import { icon } from '../icons.js';
 
 export async function render(main) {
   const workouts = (await db.workouts.toArray()).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -25,21 +26,21 @@ export async function render(main) {
       </div>
     </div>
     <div id="list">
-      ${rows.length ? '' : '<div class="card empty"><div class="big">📖</div>Тренировок пока нет</div>'}
+      ${rows.length ? '' : `<div class="card empty">${icon('book', 26)}<div style="margin-top:8px">Тренировок пока нет</div></div>`}
     </div>
   `;
   const list = $('#list', main);
   rows.forEach(r => {
     const names = r.exIds.map(id => exMap.get(id)?.name || '?').slice(0, 3).join(', ') + (r.exIds.length > 3 ? ` +${r.exIds.length - 3}` : '');
     const item = el(`<a class="list-item" href="#/workout?date=${r.w.date}" style="cursor:pointer">
-      <div class="avatar-ico">🏋️</div>
+      <div class="avatar-ico">${icon('dumbbell')}</div>
       <div class="grow">
         <div class="title">${ruFull(r.w.date)} <span class="muted" style="font-weight:600">· ${r.sets.length} подходов</span></div>
         <div class="sub">${names}</div>
       </div>
       <div style="text-align:right">
         <div class="num" style="font-weight:800">${fmtNum(Math.round(r.vol), 0)} кг</div>
-        <button class="icon-btn" data-del="${r.w.id}" style="width:30px;height:30px">🗑</button>
+        <button class="icon-btn" data-del="${r.w.id}" style="width:30px;height:30px">${icon('trash', 15)}</button>
       </div>
     </a>`);
     item.querySelector('[data-del]').addEventListener('click', async e => {

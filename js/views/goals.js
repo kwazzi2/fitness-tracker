@@ -1,6 +1,7 @@
 // ============ Цели и лимиты: КБЖУ, шаги, целевой вес (с историей) ============
 import { db, goalFor, goalsHistory, DEFAULT_GOAL } from '../db.js';
 import { $, $$, todayStr, ruDate, fmtInt, fmtNum, toast, confirmDialog } from '../util.js';
+import { icon } from '../icons.js';
 
 export async function render(main) {
   const today = todayStr();
@@ -35,7 +36,7 @@ export async function render(main) {
           <td>${ruDate(g.from)}${g.id === cur.id ? ' <span class="tag">сейчас</span>' : ''}</td>
           <td>${fmtInt(g.kcal)}</td><td>${fmtNum(g.protein, 0)}</td><td>${fmtNum(g.fat, 0)}</td><td>${fmtNum(g.carbs, 0)}</td>
           <td>${fmtInt(g.steps)}</td>
-          <td><button class="icon-btn" data-del="${g.id}" title="Удалить" style="width:32px;height:32px">🗑</button></td>
+          <td><button class="icon-btn" data-del="${g.id}" title="Удалить" style="width:32px;height:32px">${icon('trash', 15)}</button></td>
         </tr>`).join('')}
       </table></div>` : '<div class="empty small">Пока только значения по умолчанию</div>'}
     </div>
@@ -55,7 +56,7 @@ export async function render(main) {
     const same = await db.goals.where('from').equals(from).first();
     if (same) await db.goals.update(same.id, val);
     else await db.goals.add(val);
-    toast('Цель сохранена ✓', 'ok');
+    toast('Цель сохранена', 'ok');
     render(main);
   });
   main.addEventListener('click', async e => {

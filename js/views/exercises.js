@@ -1,6 +1,7 @@
 // ============ Справочник упражнений: добавить/изменить/удалить/архив ============
 import { db, MUSCLES, EQUIPMENT, TWIST_POSITIONS } from '../db.js';
 import { el, $, $$, esc, toast, openSheet, confirmDialog } from '../util.js';
+import { icon } from '../icons.js';
 
 export async function render(main, hash) {
   const editId = +/edit=(\d+)/.exec(hash || '')?.[1];
@@ -20,15 +21,15 @@ export async function render(main, hash) {
   for (const e of list) {
     if (e.muscleGroup !== lastGroup) {
       lastGroup = e.muscleGroup;
-      host.appendChild(el(`<div class="small muted" style="font-weight:800;margin:14px 4px 8px;text-transform:uppercase;letter-spacing:.5px">${esc(e.muscleGroup)}</div>`));
+      host.appendChild(el(`<div class="small muted" style="margin:16px 4px 8px">${esc(e.muscleGroup)}</div>`));
     }
     const item = el(`<div class="list-item ${e.archived ? 'archived' : ''}" style="${e.archived ? 'opacity:.45' : ''}">
-      <div class="avatar-ico">${e.twist ? '🔧' : e.equipment === 'Гантели' ? '💪' : e.equipment === 'Блок' ? '⛓️' : '🏋️'}</div>
+      <div class="avatar-ico">${icon('dumbbell')}${e.twist ? '<span class="plate-flag"></span>' : ''}</div>
       <div class="grow">
         <div class="title">${esc(e.name)} ${e.archived ? '<span class="tag">архив</span>' : ''}</div>
         <div class="sub">${esc(e.equipment)} · шаг ${e.step} кг${e.twist ? ' · Twist' : ''}${e.settingsLabels?.length ? ' · ' + esc(e.settingsLabels.join(', ')) : ''}${counts.get(e.id) ? ` · подходов: ${counts.get(e.id)}` : ''}</div>
       </div>
-      <button class="icon-btn" data-edit="${e.id}">✏️</button>
+      <button class="icon-btn" data-edit="${e.id}">${icon('pencil', 16)}</button>
     </div>`);
     item.addEventListener('click', ev => { if (ev.target.closest('[data-edit]')) editSheet(e, main); });
     host.appendChild(item);
@@ -85,10 +86,10 @@ function editSheet(e, main) {
     if (isNew) {
       val.sortOrder = 100 + (await db.exercises.count());
       await db.exercises.add(val);
-      toast('Упражнение добавлено ✓', 'ok');
+      toast('Упражнение добавлено', 'ok');
     } else {
       await db.exercises.update(e.id, val);
-      toast('Сохранено ✓', 'ok');
+      toast('Сохранено', 'ok');
     }
     sheet.close();
     render(main);

@@ -1,6 +1,7 @@
 // ============ Оболочка приложения: роутер, тема, таймер отдыха, установка PWA ============
 import { ensureSeeds, getSettings, saveSettings } from './db.js';
 import { el, $, $$, todayStr, vibrate } from './util.js';
+import { icon } from './icons.js';
 import * as dashboard from './views/dashboard.js';
 import * as nutrition from './views/nutrition.js';
 import * as workout from './views/workout.js';
@@ -46,17 +47,17 @@ export function registerCleanup(fn) { if (fn) currentChartCleanups.push(fn); }
 
 function moreMenu(container) {
   const items = [
-    { hash: '#/more/day', ico: '⚖️', name: 'Дневник дня', sub: 'Вес, шаги, замеры, заметки' },
-    { hash: '#/more/goals', ico: '🎯', name: 'Цели и лимиты', sub: 'КБЖУ, цель шагов, целевой вес' },
-    { hash: '#/more/exercises', ico: '🏋️', name: 'Упражнения', sub: 'Каталог, тренажёры, настройки' },
-    { hash: '#/more/export', ico: '📊', name: 'Экспорт и бэкап', sub: 'Excel за период, бэкап JSON' },
-    { hash: '#/more/settings', ico: '⚙️', name: 'Настройки', sub: 'Тема, таймер отдыха, Twist Select' },
-    { hash: '#/workouts', ico: '📖', name: 'История тренировок', sub: 'Все тренировки списком' },
+    { hash: '#/more/day', ico: 'scale', name: 'Дневник дня', sub: 'Вес, шаги, замеры, заметки' },
+    { hash: '#/more/goals', ico: 'today', name: 'Цели и лимиты', sub: 'КБЖУ, цель шагов, целевой вес' },
+    { hash: '#/more/exercises', ico: 'dumbbell', name: 'Упражнения', sub: 'Каталог, тренажёры, настройки' },
+    { hash: '#/more/export', ico: 'table', name: 'Экспорт и бэкап', sub: 'Excel за период, бэкап JSON' },
+    { hash: '#/more/settings', ico: 'settings', name: 'Настройки', sub: 'Тема, таймер отдыха, Twist Select' },
+    { hash: '#/workouts', ico: 'book', name: 'История тренировок', sub: 'Все тренировки списком' },
   ];
   container.innerHTML = `
     <div class="card settings-links">
       ${items.map(i => `<a class="list-item" href="${i.hash}">
-        <div class="avatar-ico">${i.ico}</div>
+        <div class="avatar-ico">${icon(i.ico)}</div>
         <div class="grow"><div class="title">${i.name}</div><div class="sub">${i.sub}</div></div>
         <span class="muted">›</span>
       </a>`).join('')}
@@ -122,9 +123,9 @@ const restTimer = {
     const left = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
     const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
     this.t = el(`<div class="rest-timer ${this.done ? 'done' : ''}">
-      <span>⏱ ${mm}:${ss}</span>
-      <button data-a="add">+30с</button>
-      <button data-a="stop">✕</button>
+      <span>${icon('timer', 14)} ${mm}:${ss}</span>
+      <button data-a="add">+30 с</button>
+      <button data-a="stop">${icon('x', 12)}</button>
     </div>`);
     this.t.addEventListener('click', async e => {
       const a = e.target.closest('[data-a]')?.dataset.a;
@@ -153,7 +154,7 @@ async function route() {
     app.innerHTML = `
       <header class="appbar">
         <h1></h1>
-        <button class="icon-btn" data-go="settings" title="Настройки">⚙️</button>
+        <button class="icon-btn" data-go="settings" title="Настройки">${icon('settings', 20)}</button>
       </header>
       <main></main>
       <nav class="tabbar">
