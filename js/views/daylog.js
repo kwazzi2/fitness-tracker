@@ -39,7 +39,7 @@ async function draw(main) {
   form.innerHTML = `
     <div class="field-row">
       <div class="field"><label>Вес тела, кг</label>${stepperHTML('st-w', log.bodyWeight ?? '', { step: 0.1, unit: 'кг' })}</div>
-      <div class="field"><label>Шаги</label>${stepperHTML('st-s', log.steps ?? '', { step: 500, unit: 'шаг' })}</div>
+      <div class="field"><label>Шаги</label>${stepperHTML('st-s', log.steps ?? '', { step: 500, unit: 'шаг', max: 200000 })}</div>
     </div>
     <details class="accordion"><summary>Замеры (необязательно)</summary>
       <div class="grid-3" style="margin-top:8px">

@@ -27,21 +27,6 @@ export async function render(main) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>Таймер отдыха</h3></div>
-      <div class="field-row">
-        <div class="field"><label>Длительность, сек</label>
-          <select id="rest-sec">${[45, 60, 90, 120, 180].map(v => `<option value="${v}" ${s.restSec === v ? 'selected' : ''}>${v} с</option>`).join('')}</select>
-        </div>
-        <div class="field" style="justify-content:flex-end">
-          <label>Автозапуск после подхода</label>
-          <label style="display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer">
-            <input type="checkbox" id="rest-auto" ${s.restAuto ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> включать автоматически
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
       <div class="card-title"><h3>Twist Select (Cybex)</h3></div>
       <div class="hint" style="margin-bottom:10px">${s.twistInfo}</div>
       <div class="grid-2">
@@ -111,8 +96,6 @@ export async function render(main) {
       ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : b.dataset.t;
     $$('#theme-seg button', main).forEach(x => x.classList.toggle('active', x === b));
   });
-  $('#rest-sec', main).addEventListener('change', async e => { await saveSettings({ restSec: +e.target.value }); toast('Сохранено', 'ok'); });
-  $('#rest-auto', main).addEventListener('change', async e => { await saveSettings({ restAuto: e.target.checked }); });
   $$('[data-twist]', main).forEach(inp => inp.addEventListener('change', async () => {
     const map = { ...(await getSettings()).twistMap };
     map[inp.dataset.twist] = +inp.value || 0;

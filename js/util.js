@@ -141,7 +141,7 @@ export function ringSVG(pct, size = 108, stroke = 10, color = 'var(--kcal)') {
 
 // ---- Степпер ----
 // onInput(value) вызывается при каждом изменении; step может быть дробным
-export function stepperHTML(id, value, { step = 1, unit = '', min = 0, max = 10000, dec = 1, w = '' } = {}) {
+export function stepperHTML(id, value, { step = 1, unit = '', min = 0, max = 999999, dec = 1, w = '' } = {}) {
   return `<div class="stepper" data-step="${step}" data-min="${min}" data-max="${max}" data-dec="${dec}" id="${id}" ${w ? `style="${w}"` : ''}>
     <button class="st-btn" data-d="-1" type="button">−</button>
     <input class="st-val" type="text" inputmode="decimal" value="${value ?? ''}" placeholder="0">

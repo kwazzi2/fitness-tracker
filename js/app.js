@@ -1,6 +1,6 @@
-// ============ Оболочка приложения: роутер, тема, таймер отдыха, установка PWA ============
+// ============ Оболочка приложения: роутер, тема, установка PWA ============
 import { ensureSeeds, getSettings, saveSettings } from './db.js';
-import { el, $, $$, todayStr, vibrate, isNative, closeTopSheet } from './util.js';
+import { $, $$, isNative, closeTopSheet } from './util.js';
 import { icon } from './icons.js';
 import * as dashboard from './views/dashboard.js';
 import * as nutrition from './views/nutrition.js';
@@ -93,64 +93,6 @@ export async function promptInstall() {
   return r.outcome === 'accepted';
 }
 
-// ---- Таймер отдыха ----
-const restTimer = {
-  t: null, endAt: 0, done: false, timerId: null, onDone: null,
-  start(sec) {
-    this.stop(true);
-    this.endAt = Date.now() + sec * 1000;
-    this.done = false;
-    this.render();
-    this.timerId = setInterval(() => this.tick(), 250);
-  },
-  add(sec) { this.endAt += sec * 1000; this.done = false; this.render(); },
-  tick() {
-    const left = this.endAt - Date.now();
-    if (left <= 0 && !this.done) {
-      this.done = true;
-      this.render();
-      vibrate([300, 150, 300, 150, 500]);
-      this.beep();
-      if (this.onDone) this.onDone();
-      setTimeout(() => this.stop(), 6000);
-    } else this.render();
-  },
-  beep() {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [0, .35, .7].forEach(t => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.connect(g); g.connect(ctx.destination);
-        o.frequency.value = 880; g.gain.setValueAtTime(.18, ctx.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .25);
-        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .26);
-      });
-    } catch {}
-  },
-  render() {
-    this.t?.remove();
-    const left = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
-    const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
-    this.t = el(`<div class="rest-timer ${this.done ? 'done' : ''}">
-      <span>${icon('timer', 14)} ${mm}:${ss}</span>
-      <button data-a="add">+30 с</button>
-      <button data-a="stop">${icon('x', 12)}</button>
-    </div>`);
-    this.t.addEventListener('click', async e => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'add') this.add(30);
-      if (a === 'stop') this.stop();
-    });
-    document.body.appendChild(this.t);
-  },
-  stop(silent) {
-    clearInterval(this.timerId);
-    this.timerId = null;
-    this.t?.remove(); this.t = null;
-  },
-};
-export { restTimer };
-
 // ---- Роутер ----
 async function route() {
   const hash = location.hash || '#/today';
@@ -197,13 +139,12 @@ async function route() {
   window.addEventListener('hashchange', route);
   if (!location.hash) location.hash = '#/today';
   await route();
-  // Android: кнопка «Назад» — сначала закрыть шторку, потом таймер, потом на «Сегодня», затем выход
+  // Android: кнопка «Назад» — сначала закрыть шторку, потом на «Сегодня», затем выход
   if (isNative()) {
     try {
       const { App } = window.Capacitor.Plugins;
       App.addListener('backButton', () => {
         if (closeTopSheet()) return;
-        if (restTimer.t) { restTimer.stop(); return; }
         if (location.hash !== '#/today' && location.hash !== '' && location.hash !== '#/') {
           location.hash = '#/today';
         } else {

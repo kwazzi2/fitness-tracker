@@ -59,8 +59,6 @@ export const MEALS = [
 
 export const DEFAULT_SETTINGS = {
   theme: 'dark',            // dark | light | system
-  restSec: 90,              // таймер отдыха, сек
-  restAuto: true,           // автозапуск при сохранении подхода
   twistMap: { 0: 0, 5: 2.27, 10: 4.54, 15: 6.8 }, // Twist Select Cybex: позиция -> добавка кг
   twistInfo: 'Ручка Twist Select на блочных тренажёрах Cybex (Eagle NX, Prestige, VR3) добавляет 0/5/10/15 фунтов ≈ 0/2,3/4,5/6,8 кг сверх выбранной плиты стека.',
   weekStart: 1,             // 1 = понедельник

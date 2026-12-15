@@ -1,7 +1,6 @@
 // ============ Тренировка: удобный ввод подходов, Twist Select, PR, таймер ============
 import { db, getSettings, getOrCreateWorkout, workoutByDate, lastSession, recordsBefore, recentWeights, e1rm, MUSCLES } from '../db.js';
 import { el, $, $$, todayStr, addDaysStr, ruFull, ruDate, fmtNum, round1, esc, toast, openSheet, confirmDialog, stepperHTML, bindStepper, vibrate } from '../util.js';
-import { restTimer } from '../app.js';
 import { icon } from '../icons.js';
 
 let curDate = todayStr();
@@ -9,6 +8,7 @@ let workout = null;
 const composer = new Map(); // exerciseId -> { weight, reps, stack, twist, settings }
 const pending = new Set();  // выбранные упражнения этой тренировки, пока без подходов
 let pendingDate = null;     // дата, к которой относится pending
+const collapsed = new Set(); // свёрнутые карточки упражнений (в пределах сессии)
 
 export async function render(main, hash) {
   const m = /date=(\d{4}-\d{2}-\d{2})/.exec(hash || '');
@@ -23,6 +23,7 @@ export async function render(main, hash) {
     </div>
     <div id="blocks"></div>
     <button class="btn primary lg" id="add-ex" style="width:100%;margin-top:4px">${icon('plus', 16)} Упражнение</button>
+    <div id="finish-zone"></div>
     <div class="card" id="w-notes-card">
       <details class="accordion" style="margin:0">
         <summary>Заметки о тренировке</summary>
@@ -87,15 +88,17 @@ async function draw(main) {
     totalVol += b.sets.reduce((acc, s) => acc + s.weightKg * s.reps, 0);
     host.appendChild(await blockEl(b, exMap.get(b.exerciseId), main));
   }
+  const finishZone = $('#finish-zone', main);
+  finishZone.innerHTML = '';
   if (blocks.length) {
-    host.appendChild(el(`<div class="card" style="text-align:center">
+    finishZone.appendChild(el(`<div class="card" style="text-align:center">
       <div class="stat-grid">
         <div class="stat"><div class="s-val">${totalSets}</div><div class="s-name">подходов</div></div>
         <div class="stat"><div class="s-val">${fmtNum(Math.round(totalVol), 0)}</div><div class="s-name">объём, кг</div></div>
       </div>
       <button class="btn ok mt" id="finish" style="width:100%">Завершить тренировку</button>
     </div>`));
-    $('#finish', host).addEventListener('click', () => finishSheet(sets, exMap));
+    $('#finish', finishZone).addEventListener('click', () => finishSheet(sets, exMap));
   }
 }
 
@@ -107,14 +110,14 @@ async function blockEl(b, ex, main) {
   const chips = await recentWeights(b.exerciseId);
   const wrap = el(`<div class="ex-block" data-ex="${b.exerciseId}"></div>`);
 
-  // состояние композера: вес, плита и ручка — из одного последнего подхода
+  // состояние композера: вес и ручка — из одного последнего подхода
   // (сегодняшнего, если уже писали, иначе из прошлой тренировки)
   let c = composer.get(b.exerciseId);
   if (!c) {
     const prevSet = b.sets.at(-1) || last?.sets.at(-1) || null;
     const prevMs = prevSet?.machineSettings || {};
     c = { weight: prevSet?.weightKg ?? null, reps: prevSet?.reps ?? null,
-      stack: prevMs.stack ?? null, twist: prevMs.twist ?? 0,
+      twist: prevMs.twist ?? 0,
       settings: { ...prevMs } };
     composer.set(b.exerciseId, c);
   }
@@ -125,9 +128,12 @@ async function blockEl(b, ex, main) {
       (Object.values(c.settings || {}).some(v => v !== '' && v != null) ? ` · ${settingsTxt(ex, c.settings)}` : '')
     : 'Первый раз — задайте веса, дальше подставлю сам.';
 
+  const isCollapsed = collapsed.has(b.exerciseId);
   wrap.innerHTML = `
     <div class="ex-head">
+      <span class="fold">▾</span>
       <span class="name">${esc(ex.name)}</span>
+      ${b.sets.length ? `<span class="tag" data-cnt>${b.sets.length} подх.</span>` : ''}
       ${ex.counterweight ? '<span class="tag" title="Тренажёр с противовесом: чем меньше выбранный вес, тем тяжелее">противовес</span>' : ''}
       <span class="tag">${ex.muscleGroup}</span>
       <button class="icon-btn" data-a="menu" style="width:34px;height:34px">⋯</button>
@@ -152,15 +158,13 @@ async function blockEl(b, ex, main) {
       </div>
       ${ex.twist ? `
       <details class="accordion" style="margin-top:8px">
-        <summary>Стек тренажёра: плита + ручка Twist</summary>
+        <summary>Ручка Twist Select (Cybex)</summary>
         <div style="margin-top:8px">
-          <div class="small muted" style="font-weight:700;margin-bottom:4px">Плита стека, кг <span style="font-weight:400">(стопор в стеке)</span></div>
-          ${stepperHTML('cst-' + b.exerciseId, c.stack ?? '', { step: ex.step || 5, unit: 'кг', dec: 0 })}
-          <div class="small muted" style="font-weight:700;margin:12px 0 6px">Ручка Twist Select (добавка сверху)</div>
+          <div class="small muted" style="font-weight:700;margin-bottom:6px">Позиция ручки — добавка к весу</div>
           <div class="twist-seg" data-twist>
             ${[0, 5, 10, 15].map(p => `<button data-p="${p}" class="${c.twist == p ? 'active' : ''}">${p}</button>`).join('')}
           </div>
-          <div class="small muted mt">Вес подхода = плита + ручка ≈ <b class="num" id="tw-${b.exerciseId}">${twistResult(ex, c, twistMap)}</b> кг${twistMap[c.twist] ? ` <span style="font-weight:400">(плита ${fmtNum(c.stack ?? 0)} + ручка ${c.twist} ≈ +${fmtNum(twistMap[c.twist])} кг)</span>` : ''} — подставляется в поле «Вес, кг» автоматически</div>
+          <div class="small muted mt">Ручка добавляет ≈2,3 / 4,5 / 6,8 кг (5/10/15 фунтов) поверх плиты — <b class="num" id="tw-${b.exerciseId}">${twistAddTxt(c, twistMap)}</b> к полю «Вес, кг» автоматически. В «Вес, кг» вводите плиту стека.</div>
         </div>
       </details>` : ''}
       <div class="btn-row mt" style="gap:8px">
@@ -189,6 +193,18 @@ async function blockEl(b, ex, main) {
   const setList = $('.set-list', wrap);
   renderSets(setList, b, ex, rec);
 
+  // сворачивание карточки по тапу на шапку (кнопка ⋯ не считается)
+  if (isCollapsed) wrap.classList.add('collapsed');
+  wrap.querySelector('.ex-head').addEventListener('click', e => {
+    if (e.target.closest('[data-a="menu"]')) return;
+    if (collapsed.has(b.exerciseId)) collapsed.delete(b.exerciseId);
+    else collapsed.add(b.exerciseId);
+    wrap.classList.toggle('collapsed');
+    const cnt = wrap.querySelector('[data-cnt]');
+    if (cnt) cnt.textContent = `${b.sets.length} подх.`;
+    vibrate(6);
+  });
+
   // настройки тренажёра (номера сидений/дуг + позиция Twist, уходит в каждый подход)
   $$('[data-set]', wrap).forEach(inp => inp.addEventListener('input', () => {
     c.settings[+inp.dataset.set] = inp.value === '' ? null : inp.value;
@@ -199,9 +215,6 @@ async function blockEl(b, ex, main) {
   // ---- события блока ----
   bindStepper(wrap, 'cw-' + b.exerciseId, v => { c.weight = v; });
   bindStepper(wrap, 'cr-' + b.exerciseId, v => { c.reps = v; });
-  bindStepper(wrap, 'cst-' + b.exerciseId, v => {
-    c.stack = v; syncTwistWeight(wrap, c, twistMap);
-  });
   wrap.addEventListener('click', async e => {
     // пресеты схем 3×10 / 3×12 / … и «Своё…»
     const sch = e.target.closest('[data-scheme]')?.dataset.scheme;
@@ -216,7 +229,8 @@ async function blockEl(b, ex, main) {
       if (!w) { toast('Сначала укажите вес', 'warn'); return; }
       for (let i = 0; i < n; i++) await saveSet(b, ex, w, m, rec, true);
       toast(`Создано ${n}×${m} @ ${fmtNum(w)} кг`, 'ok');
-      draw(main);
+      collapsed.delete(b.exerciseId);
+      await drawKeepScroll(main, b.exerciseId);
       return;
     }
     const chip = e.target.closest('[data-w]');
@@ -228,9 +242,7 @@ async function blockEl(b, ex, main) {
     }
     const tw = e.target.closest('[data-p]');
     if (tw) {
-      c.twist = +tw.dataset.p;
-      $$('.twist-seg [data-p]', wrap).forEach(x => x.classList.toggle('active', +x.dataset.p === c.twist));
-      syncTwistWeight(wrap, c, twistMap);
+      applyTwistHandle(wrap, c, +tw.dataset.p, twistMap);
       vibrate(8);
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -238,13 +250,15 @@ async function blockEl(b, ex, main) {
       if (c.weight == null || !c.reps) { toast('Укажите вес и повторы', 'warn'); return; }
       if (c.weight <= 0) { toast('Вес должен быть больше нуля', 'warn'); return; }
       await saveSet(b, ex, c.weight, c.reps, rec);
-      draw(main);
+      collapsed.delete(b.exerciseId);
+      await drawKeepScroll(main, b.exerciseId);
     }
     if (a === 'same') {
       const lastSet = b.sets.at(-1) || last?.sets.at(-1);
       if (!lastSet) { toast('Нет предыдущего подхода', 'warn'); return; }
       await saveSet(b, ex, lastSet.weightKg, lastSet.reps, rec);
-      draw(main);
+      collapsed.delete(b.exerciseId);
+      await drawKeepScroll(main, b.exerciseId);
     }
     if (a === 'scheme') {
       const n = Math.min(20, Math.max(1, +$(`#sch-n-${b.exerciseId}`, wrap).value || 3));
@@ -253,12 +267,14 @@ async function blockEl(b, ex, main) {
       if (!w) { toast('Укажите вес схемы', 'warn'); return; }
       for (let i = 0; i < n; i++) await saveSet(b, ex, w, mm, rec, true);
       toast(`Добавлено ${n}×${mm} @ ${fmtNum(w)} кг`, 'ok');
-      draw(main);
+      collapsed.delete(b.exerciseId);
+      await drawKeepScroll(main, b.exerciseId);
     }
     if (a === 'repeat' && last) {
       for (const ls of last.sets) await saveSet(b, ex, ls.weightKg, ls.reps, rec, true);
       toast('Схема прошлой тренировки повторена', 'ok');
-      draw(main);
+      collapsed.delete(b.exerciseId);
+      await drawKeepScroll(main, b.exerciseId);
     }
     if (a === 'menu') blockMenu(b, ex, main);
     // правка сохранённых подходов
@@ -280,7 +296,7 @@ async function blockEl(b, ex, main) {
       if (e.target.closest('[data-dup]')) {
         const s2 = b.sets.find(x => x.id === sid);
         await addSet(b.exerciseId, { ...s2, id: undefined });
-        draw(main);
+        await drawKeepScroll(main, b.exerciseId);
       }
       if (e.target.closest('[data-del]')) {
         await db.sets.delete(sid);
@@ -293,21 +309,38 @@ async function blockEl(b, ex, main) {
   return wrap;
 }
 
-function twistResult(ex, c, twistMap) {
-  return fmtNum(round1((c.stack || 0) + (+twistMap[c.twist] || 0)));
-}
-// пересчитать итог плита+ручка и живьём подставить его в поле «Вес, кг»
-function syncTwistWeight(wrap, c, twistMap) {
-  const out = wrap.querySelector('[id^="tw-"]');
-  if (out) {
-    out.innerHTML = twistResult(null, c, twistMap) +
-      (twistMap[c.twist] ? ` <span style="font-weight:400">(плита ${fmtNum(c.stack ?? 0)} + ручка ${c.twist} ≈ +${fmtNum(twistMap[c.twist])} кг)</span>` : '');
+// перерисовать тренировку, сохранив на экране позицию карточки упражнения
+async function drawKeepScroll(main, exerciseId) {
+  const old = main.querySelector(`.ex-block[data-ex="${exerciseId}"]`);
+  const oldTop = old?.getBoundingClientRect().top ?? null;
+  const y = window.scrollY;
+  await draw(main);
+  const fresh = main.querySelector(`.ex-block[data-ex="${exerciseId}"]`);
+  if (fresh && oldTop != null) {
+    const d = fresh.getBoundingClientRect().top - oldTop;
+    if (Math.abs(d) > 1) window.scrollBy(0, d);
+  } else {
+    window.scrollTo(0, y);
   }
-  if (c.stack != null) {
-    c.weight = round1((c.stack || 0) + (+twistMap[c.twist] || 0));
+}
+// установить позицию ручки Twist: добавка к весу меняется на разницу,
+// «Вес, кг» корректируется на живую (30 → ручка 5 → 32,3 → ручка 15 → 36,1)
+function applyTwistHandle(wrap, c, newPos, twistMap) {
+  const oldAdd = +twistMap[c.twist] || 0;
+  const newAdd = +twistMap[newPos] || 0;
+  c.twist = newPos;
+  $$('.twist-seg [data-p]', wrap).forEach(x => x.classList.toggle('active', +x.dataset.p === c.twist));
+  if (c.weight != null) {
+    c.weight = round1(Math.max(0.5, (c.weight - oldAdd) + newAdd));
     const inp = wrap.querySelector('[id^="cw-"] .st-val');
     if (inp) inp.value = fmtNum(c.weight);
   }
+  const out = wrap.querySelector('[id^="tw-"]');
+  if (out) out.textContent = twistAddTxt(c, twistMap);
+}
+function twistAddTxt(c, twistMap) {
+  const add = +twistMap[c.twist] || 0;
+  return add ? `+${fmtNum(add)} кг` : 'без добавки';
 }
 function twistInfoHTML(ex) {
   return `<div class="ex-last" style="font-size:11.5px">Twist Select: ручка 0/5/10/15 добавляет ≈2,3/4,5/6,8 кг сверх плиты стека</div>`;
@@ -342,9 +375,9 @@ function renderSets(host, b, ex, rec) {
     ].filter(Boolean).join(' · ');
     return `<div class="set-row ${isPR ? 'pr' : ''}" data-id="${s.id}">
       <span class="set-num">${i + 1}</span>
-      ${stepperHTML('sw-' + s.id, s.weightKg, { step: ex.step || 5, unit: '', dec: 1, w: 'flex:1.2' })}
+      ${stepperHTML('sw-' + s.id, s.weightKg, { step: ex.step || 5, unit: '', dec: 1, w: 'flex:1.3' })}
       ${stepperHTML('sr-' + s.id, s.reps, { step: 1, unit: '', dec: 0, w: 'flex:1' })}
-      <span class="set-e1rm">${ex.counterweight ? '<b class="muted">—</b>' : `<b>${fmtNum(e)}</b>e1RM`}${isPR ? '<br><span class="pr-badge">PR</span>' : ''}</span>
+      <span class="set-pr-col">${isPR ? '<span class="pr-badge">PR</span>' : ''}</span>
       <span class="set-actions">
         <button data-dup title="Дублировать">${icon('copy', 14)}</button>
         <button data-del title="Удалить">${icon('trash', 14)}</button>
@@ -388,10 +421,7 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
     ? (rec.minW != null && weight < rec.minW)
     : ((rec.maxW && weight > rec.maxW) || (rec.maxE && e > rec.maxE));
   const ms = { ...c.settings };
-  if (ex.twist) {
-    ms.twist = c.twist;           // позиция ручки 0/5/10/15
-    if (c.stack != null) ms.stack = c.stack; // плита стека — подставится в следующий раз
-  }
+  if (ex.twist) ms.twist = c.twist; // позиция ручки 0/5/10/15 — сохраняется с подходом
   await addSet(b.exerciseId, { weightKg: weight, reps, machineSettings: ms });
   b.sets = await db.sets.where('workoutId').equals(workout.id)
     .and(s => s.exerciseId === b.exerciseId).toArray();
@@ -405,9 +435,6 @@ async function saveSet(b, ex, weight, reps, rec, silent) {
     }
     else toast('Подход сохранён', 'ok');
   }
-  // таймер отдыха; отрисовку делают вызывающие (иначе гонка параллельных draw)
-  const s = await getSettings();
-  if (s.restAuto && !silent) restTimer.start(s.restSec);
 }
 
 function blockMenu(b, ex, main) {
@@ -554,7 +581,7 @@ async function pickExercise(main) {
         const ms = last.sets.at(-1)?.machineSettings || {};
         composer.set(+add, {
           weight: last.sets.at(-1)?.weightKg ?? null, reps: last.sets.at(-1)?.reps ?? null,
-          stack: ms.stack ?? null, twist: ms.twist ?? 0, settings: { ...ms },
+          twist: ms.twist ?? 0, settings: { ...ms },
         });
         pending.add(+add);
         toast('Веса прошлой тренировки подставлены');
